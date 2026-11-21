@@ -136,7 +136,10 @@ function renderBody() {
 async function api(path) {
   const r = await fetch(path);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || `HTTP ${r.status}`);
+  if (!r.ok) {
+    const d = Array.isArray(j.detail) ? j.detail.map((x) => x.msg).join("; ") : j.detail;
+    throw new Error(d || `HTTP ${r.status}`);
+  }
   return j;
 }
 
@@ -165,7 +168,7 @@ async function refresh(withIndustries) {
     await loadStocks();
     store("state", JSON.stringify({ market: S.market, industry: S.industry, sort: S.sort, order: S.order }));
   } catch (e) {
-    $("body").innerHTML = ""; $("msg").innerHTML = `<div class="err">載入失敗：${esc(e.message)}</div>`;
+    $("body").innerHTML = ""; $("meta").textContent = ""; $("msg").innerHTML = `<div class="err">載入失敗：${esc(e.message)}</div>`;
   }
 }
 

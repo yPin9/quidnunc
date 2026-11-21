@@ -3,16 +3,176 @@
   "gate_id": "survey_all_things-anz",
   "type": "dev",
   "verify": [],
-  "evidence": "",
+  "evidence": "新增 stockdash/static/index.html（純 HTML/JS，由 FastAPI / 提供）：市場切換、產業下拉（含檔數）、點欄位排序（升降冪切換）、搜尋、顯示交易日與更新時間、個股資料過期⚠標記、深色/淺色（跟系統＋手動切換）、漲紅跌綠。tools/measure_load.py 用 Playwright 實測：首頁到表格出現 0.70 秒（<3 秒）、台股 1986 列、美股 503 列、半導體業依近1年排序正常、手機 390px 無水平捲動、無 JS 錯誤；截圖在 data/screens/。data-sanity 通過。pytest 30 passed。",
   "important": false,
   "started": "2026-11-22T00:24:56+08:00",
   "review": null,
-  "checkpoints": {},
-  "checks": [],
+  "checkpoints": {
+    "tests-pass": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:26:27+08:00"
+    },
+    "data-sanity": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:26:27+08:00"
+    },
+    "real-data-path": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:26:27+08:00",
+      "verdict": "pass",
+      "note": "1) 前端只讀 API：index.html 只 fetch /api/industries 與 /api/stocks，playwright 攔請求確認無其他資料來源；curl / 的回應與 static/index.html 相同。2) 無寫死資料：diff 內 index.html 只有 CSS 色碼與欄位定義，沒有股價/漲幅/公司；measure_load.py 的「半導體業」與 >400 只是量測工具的操作條件。API 7828 的 close/ret_1y 和 data/stockdash.db 的 returns 表逐欄一致，fetched_at 顯示在頁首。3) 失敗有提示：用 route abort 和 503 模擬，表格 0 列，顯示「載入失敗：Failed to fetch / 找不到資料庫」，沒有假資料；個股 last_date 落後時會標 ⚠ 停留日期。4) 重跑 measure_load 得到 0.72 秒、TW 1986 / US 503 列，和 data/screens/measure.txt（0.69 秒）一致。5) 本次沒有改動 check_data.py 和抓取/漲幅模組。小問題（不影響判定）：422 時 detail 是陣列，訊息會顯示 [object Object]；切換市場失敗時頁首 meta 還留著舊市場的文字。",
+      "verdict_at": "2026-11-22T00:26:24+08:00",
+      "verdict_by": "ai-review"
+    },
+    "final-confirm": {
+      "status": "pending",
+      "fails": 0,
+      "at": "2026-11-22T00:26:27+08:00"
+    }
+  },
+  "checks": [
+    {
+      "at": "2026-11-22T00:25:24+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "..............................                                           [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n30 passed, 1 warning in 1.77s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "data-sanity",
+          "when": "before_done",
+          "by": "command",
+          "title": "資料庫檔數、產業、時間戳合理",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "data-sanity: TW 1986 �ɡBUS 503 �ɡA��Ʈɶ� 2026-11-21T16:19:23+00:00\n",
+          "run": "uv run python tools/check_data.py",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        },
+        {
+          "id": "final-confirm",
+          "when": "deliver",
+          "by": "human",
+          "title": "使用者實際使用後確認",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "使用者在真實環境中打開網頁，對照成功判準確認：\n- 首頁 3 秒內載入。\n- 隨機抽 3 檔台股、2 檔美股，把 1 年漲幅和 Yahoo 股市比對，誤差在 1 個百分點以內。\n- 產業分組和排序符合預期，沒有廣告。\n- （V2 之後）開盤時段報價延遲 ≤ 5 秒。\n回答「符合預期」，或「不符合，原因是…」。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-22T00:26:27+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "..............................                                           [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n30 passed, 1 warning in 1.71s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "data-sanity",
+          "when": "before_done",
+          "by": "command",
+          "title": "資料庫檔數、產業、時間戳合理",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "data-sanity: TW 1986 �ɡBUS 503 �ɡA��Ʈɶ� 2026-11-21T16:19:23+00:00\n",
+          "run": "uv run python tools/check_data.py",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pass",
+          "note": "1) 前端只讀 API：index.html 只 fetch /api/industries 與 /api/stocks，playwright 攔請求確認無其他資料來源；curl / 的回應與 static/index.html 相同。2) 無寫死資料：diff 內 index.html 只有 CSS 色碼與欄位定義，沒有股價/漲幅/公司；measure_load.py 的「半導體業」與 >400 只是量測工具的操作條件。API 7828 的 close/ret_1y 和 data/stockdash.db 的 returns 表逐欄一致，fetched_at 顯示在頁首。3) 失敗有提示：用 route abort 和 503 模擬，表格 0 列，顯示「載入失敗：Failed to fetch / 找不到資料庫」，沒有假資料；個股 last_date 落後時會標 ⚠ 停留日期。4) 重跑 measure_load 得到 0.72 秒、TW 1986 / US 503 列，和 data/screens/measure.txt（0.69 秒）一致。5) 本次沒有改動 check_data.py 和抓取/漲幅模組。小問題（不影響判定）：422 時 detail 是陣列，訊息會顯示 [object Object]；切換市場失敗時頁首 meta 還留著舊市場的文字。",
+          "fails": 0
+        },
+        {
+          "id": "final-confirm",
+          "when": "deliver",
+          "by": "human",
+          "title": "使用者實際使用後確認",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "使用者在真實環境中打開網頁，對照成功判準確認：\n- 首頁 3 秒內載入。\n- 隨機抽 3 檔台股、2 檔美股，把 1 年漲幅和 Yahoo 股市比對，誤差在 1 個百分點以內。\n- 產業分組和排序符合預期，沒有廣告。\n- （V2 之後）開盤時段報價延遲 ≤ 5 秒。\n回答「符合預期」，或「不符合，原因是…」。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        }
+      ]
+    }
+  ],
   "resolution": null,
   "waivers": [],
   "audit": [],
   "created": "2026-11-22T00:09:36+08:00",
-  "updated": "2026-11-22T00:24:56+08:00",
+  "updated": "2026-11-22T00:26:27+08:00",
   "disabled_checkpoints": []
 }

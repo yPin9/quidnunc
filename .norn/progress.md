@@ -14,6 +14,7 @@ V1 產業選股表已完成開發（rcp.1–rcp.6），等使用者實際使用�
 - rcp.6 前端 `stockdash/static/index.html`（深色/淺色、漲紅跌綠、排序、搜尋、資料過期標記），首頁 1.5 秒載入
 
 ## 進行中 / 卡住的地方
+- rcp.6：指令檢查（tests、lint、data-sanity）已通過；real-data-path AI 審查進行中（norn-reviewer 背景執行）。
 - 等使用者 final-confirm：抽 3 檔台股、2 檔美股，把 1 年漲幅和 Yahoo 比對（誤差 < 1 個百分點）。
 
 ## 下一步
