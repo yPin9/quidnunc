@@ -1,0 +1,12 @@
+{
+  "project": "stockdash",
+  "max_attempts": 3,
+  "verify_timeout_sec": 600,
+  "team_repo": "",
+  "context_budget_tokens": 700,
+  "commands": {
+    "build": "uv run python -m compileall -q stockdash",
+    "test": "uv run pytest",
+    "lint": "uv run ruff check ."
+  }
+}

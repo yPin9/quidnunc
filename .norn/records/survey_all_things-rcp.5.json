@@ -1,0 +1,17 @@
+{
+  "bead_id": "survey_all_things-rcp.5",
+  "gate_id": "survey_all_things-y6o",
+  "type": "dev",
+  "verify": [],
+  "evidence": "",
+  "important": false,
+  "started": null,
+  "review": null,
+  "checkpoints": {},
+  "checks": [],
+  "resolution": null,
+  "waivers": [],
+  "audit": [],
+  "created": "2026-11-22T00:09:34+08:00",
+  "updated": "2026-11-22T00:09:34+08:00"
+}
