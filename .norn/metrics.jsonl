@@ -19,3 +19,15 @@
 {"at": "2026-11-22T00:18:00+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-rcp.3", "status": "pass"}
 {"at": "2026-11-22T00:18:00+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-rcp.3", "status": "pass"}
 {"at": "2026-11-22T00:18:00+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-rcp.3", "status": "pass"}
+{"at": "2026-11-22T00:20:06+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:20:06+08:00", "kind": "check", "source": "cp:data-sanity", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:20:06+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:22:06+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:22:06+08:00", "kind": "check", "source": "cp:data-sanity", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:22:06+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:22:06+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-rcp.4", "status": "pass"}
+{"at": "2026-11-22T00:22:58+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-rcp.5", "status": "pass"}
+{"at": "2026-11-22T00:22:58+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-rcp.5", "status": "pass"}
+{"at": "2026-11-22T00:24:38+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-rcp.5", "status": "pass"}
+{"at": "2026-11-22T00:24:38+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-rcp.5", "status": "pass"}
+{"at": "2026-11-22T00:24:38+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-rcp.5", "status": "pass"}

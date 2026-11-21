@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>產業選股表</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b35; --text: #e6e8ec; --muted: #8b93a3;
+    --accent: #6ea8ff; --up: #ff5a5f; --down: #2ecc71; --hover: #1e222b;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f7f9; --panel: #fff; --line: #e3e6eb; --text: #1b1f27; --muted: #6b7280;
+      --accent: #2563eb; --up: #d63031; --down: #00a152; --hover: #f0f2f5;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f7f9; --panel: #fff; --line: #e3e6eb; --text: #1b1f27; --muted: #6b7280;
+    --accent: #2563eb; --up: #d63031; --down: #00a152; --hover: #f0f2f5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 2; background: var(--bg);
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    padding: 14px 16px; border-bottom: 1px solid var(--line);
+  }
+  h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    background: transparent; color: var(--muted); border: 0; padding: 6px 14px; cursor: pointer; font: inherit;
+  }
+  .seg button.on { background: var(--accent); color: #fff; }
+  select, input {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; font: inherit;
+  }
+  input { width: 140px; }
+  .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+  #theme { background: transparent; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  main { padding: 0 16px 32px; }
+  .wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th {
+    position: sticky; top: 0; background: var(--bg); color: var(--muted);
+    font-weight: 500; text-align: right; cursor: pointer; user-select: none;
+  }
+  th.l, td.l { text-align: left; }
+  td { text-align: right; }
+  th.sorted { color: var(--text); }
+  th.sorted::after { content: attr(data-dir); margin-left: 4px; color: var(--accent); }
+  tbody tr:hover { background: var(--hover); }
+  .sym { color: var(--muted); margin-right: 8px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .stale { color: #e0a100; font-size: 12px; margin-left: 6px; }
+  .up { color: var(--up); } .down { color: var(--down); } .na { color: var(--muted); }
+  .empty, .err { padding: 40px 0; text-align: center; color: var(--muted); }
+  .err { color: var(--up); }
+  @media (max-width: 640px) { .hide-sm { display: none; } input { width: 100px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>產業選股表</h1>
+  <div class="seg" id="market">
+    <button data-m="TW" class="on">台股</button><button data-m="US">美股 S&amp;P 500</button>
+  </div>
+  <select id="industry" aria-label="產業"></select>
+  <input id="q" type="search" placeholder="搜尋代號/名稱" aria-label="搜尋">
+  <span class="meta" id="meta"></span>
+  <button id="theme" title="切換深淺色">◐</button>
+</header>
+<main>
+  <div class="wrap">
+    <table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+  <div id="msg"></div>
+</main>
+<script>
+const COLS = [
+  { key: "symbol", label: "公司", cls: "l" },
+  { key: "industry", label: "產業", cls: "l hide-sm", nosort: true },
+  { key: "close", label: "收盤" },
+  { key: "ret_1d", label: "當日" },
+  { key: "ret_1m", label: "近1月" },
+  { key: "ret_1y", label: "近1年" },
+  { key: "ret_3y", label: "近3年", cls: "hide-sm" },
+  { key: "ret_5y", label: "近5年", cls: "hide-sm" },
+];
+const S = { market: "TW", industry: "", sort: "ret_1d", order: "desc", items: [], q: "" };
+const $ = (id) => document.getElementById(id);
+
+function store(k, v) { try { localStorage.setItem("stockdash." + k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem("stockdash." + k); } catch (e) { return null; } }
+
+function pct(v) {
+  if (v === null || v === undefined) return '<span class="na">—</span>';
+  const p = v * 100, cls = p > 0 ? "up" : p < 0 ? "down" : "";
+  const s = (p > 0 ? "+" : "") + (Math.abs(p) >= 1000 ? p.toFixed(0) : p.toFixed(1)) + "%";
+  return `<span class="${cls}">${s}</span>`;
+}
+function num(v) {
+  if (v === null || v === undefined) return '<span class="na">—</span>';
+  return v.toLocaleString(undefined, { maximumFractionDigits: v < 100 ? 2 : 1 });
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderHead() {
+  $("head").innerHTML = COLS.map((c) => {
+    const on = S.sort === c.key;
+    return `<th class="${c.cls || ""} ${on ? "sorted" : ""}" data-k="${c.key}"
+      data-dir="${on ? (S.order === "desc" ? "↓" : "↑") : ""}">${c.label}</th>`;
+  }).join("");
+}
+
+function renderBody() {
+  const q = S.q.trim().toLowerCase();
+  const rows = q ? S.items.filter((x) => x.symbol.toLowerCase().includes(q) || x.name.toLowerCase().includes(q)) : S.items;
+  $("body").innerHTML = rows.map((x) => `<tr>
+    <td class="l"><span class="sym">${esc(x.symbol)}</span>${esc(x.name)}${x.last_date && S.lastDate && x.last_date < S.lastDate ? ` <span class="stale" title="資料停在 ${esc(x.last_date)}（可能停牌或抓取失敗）">⚠ ${esc(x.last_date)}</span>` : ""}</td>
+    <td class="l hide-sm">${esc(x.industry)}${x.sub_industry ? `<div class="sub">${esc(x.sub_industry)}</div>` : ""}</td>
+    <td>${num(x.close)}</td><td>${pct(x.ret_1d)}</td><td>${pct(x.ret_1m)}</td><td>${pct(x.ret_1y)}</td>
+    <td class="hide-sm">${pct(x.ret_3y)}</td><td class="hide-sm">${pct(x.ret_5y)}</td></tr>`).join("");
+  $("msg").innerHTML = rows.length ? "" : '<div class="empty">沒有符合的公司</div>';
+}
+
+async function api(path) {
+  const r = await fetch(path);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || `HTTP ${r.status}`);
+  return j;
+}
+
+async function loadIndustries() {
+  const list = await api(`/api/industries?market=${S.market}`);
+  const total = list.reduce((a, x) => a + x.count, 0);
+  $("industry").innerHTML = `<option value="">全部產業（${total}）</option>` +
+    list.map((x) => `<option value="${esc(x.industry)}">${esc(x.industry)}（${x.count}）</option>`).join("");
+  if (!list.some((x) => x.industry === S.industry)) S.industry = "";
+  $("industry").value = S.industry;
+}
+
+async function loadStocks() {
+  const p = new URLSearchParams({ market: S.market, sort: S.sort, order: S.order });
+  if (S.industry) p.set("industry", S.industry);
+  const j = await api(`/api/stocks?${p}`);
+  S.items = j.items; S.lastDate = j.last_date;
+  const fetched = j.fetched_at ? new Date(j.fetched_at).toLocaleString() : "—";
+  $("meta").textContent = `${j.count} 檔 · 交易日 ${j.last_date || "—"} · 更新於 ${fetched}`;
+  renderHead(); renderBody();
+}
+
+async function refresh(withIndustries) {
+  try {
+    if (withIndustries) await loadIndustries();
+    await loadStocks();
+    store("state", JSON.stringify({ market: S.market, industry: S.industry, sort: S.sort, order: S.order }));
+  } catch (e) {
+    $("body").innerHTML = ""; $("msg").innerHTML = `<div class="err">載入失敗：${esc(e.message)}</div>`;
+  }
+}
+
+$("market").addEventListener("click", (e) => {
+  const m = e.target.dataset.m; if (!m || m === S.market) return;
+  S.market = m; S.industry = "";
+  document.querySelectorAll("#market button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+  refresh(true);
+});
+$("industry").addEventListener("change", (e) => { S.industry = e.target.value; refresh(false); });
+$("q").addEventListener("input", (e) => { S.q = e.target.value; renderBody(); });
+$("head").addEventListener("click", (e) => {
+  const th = e.target.closest("th"); if (!th) return;
+  const k = th.dataset.k; if (k === "industry") return;
+  if (S.sort === k) S.order = S.order === "desc" ? "asc" : "desc";
+  else { S.sort = k; S.order = k === "symbol" ? "asc" : "desc"; }
+  refresh(false);
+});
+$("theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme ||
+    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const next = cur === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next; store("theme", next);
+});
+
+(function init() {
+  const t = load("theme"); if (t) document.documentElement.dataset.theme = t;
+  try { Object.assign(S, JSON.parse(load("state") || "{}")); } catch (e) {}
+  document.querySelectorAll("#market button").forEach((b) => b.classList.toggle("on", b.dataset.m === S.market));
+  refresh(true);
+})();
+</script>
+</body>
+</html>
