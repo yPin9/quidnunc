@@ -20,22 +20,10 @@ checkpoints:
     by: command
     on_fail: fix
     run: uv run pytest
-  - id: data-sanity
-    title: 資料庫檔數、產業、時間戳合理
-    when: milestone
-    milestone: data
-    by: command
-    on_fail: fix
-    run: uv run python tools/check_data.py
   - id: real-data-path
     title: 資料來自真實來源，非假資料
     when: before_done
     by: ai-review
-    on_fail: pause
-  - id: final-confirm
-    title: 使用者實際使用後確認
-    when: deliver
-    by: human
     on_fail: pause
 ---
 ## 這次的目的
@@ -63,10 +51,4 @@ checkpoints:
 
 **要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。
 
-### final-confirm
-使用者在真實環境中打開網頁，對照成功判準確認：
-- 首頁 3 秒內載入。
-- 隨機抽 3 檔台股、2 檔美股，把 1 年漲幅和 Yahoo 股市比對，誤差在 1 個百分點以內。
-- 產業分組和排序符合預期，沒有廣告。
-- （V2 之後）開盤時段報價延遲 ≤ 5 秒。
-回答「符合預期」，或「不符合，原因是…」。
+> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。

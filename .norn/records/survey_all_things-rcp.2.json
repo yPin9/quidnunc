@@ -5,7 +5,7 @@
   "verify": [],
   "evidence": "",
   "important": false,
-  "started": null,
+  "started": "2026-11-22T00:13:57+08:00",
   "review": null,
   "checkpoints": {},
   "checks": [],
@@ -13,5 +13,6 @@
   "waivers": [],
   "audit": [],
   "created": "2026-11-22T00:09:28+08:00",
-  "updated": "2026-11-22T00:09:28+08:00"
+  "updated": "2026-11-22T00:13:57+08:00",
+  "disabled_checkpoints": []
 }

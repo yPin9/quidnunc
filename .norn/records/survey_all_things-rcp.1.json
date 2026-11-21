@@ -3,15 +3,195 @@
   "gate_id": "survey_all_things-29c",
   "type": "dev",
   "verify": [],
-  "evidence": "",
+  "evidence": "新增 stockdash/db.py（stocks/returns/fetch_errors 表）、stockdash/sources/tw.py（證交所 t187ap03_L + 櫃買 mopsfin_t187ap03_O，產業代碼對照已用兩邊 t187ap14 中文產業名交叉驗證）、tests/test_tw.py（fixture 取自真實回應前 3 筆）。實測 fetch_tw()：1996 檔（TWSE 1098、TPEx 898），2330 台積電=半導體業、6488 環球晶=半導體業(.TWO)。uv run pytest 6 passed、ruff 通過。驗收：1)表已建 2)>=1500 檔 3)單元測試在 tests/。",
   "important": false,
-  "started": null,
+  "started": "2026-11-22T00:10:35+08:00",
   "review": null,
-  "checkpoints": {},
-  "checks": [],
-  "resolution": null,
+  "checkpoints": {
+    "tests-pass": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:14:31+08:00"
+    },
+    "data-sanity": {
+      "status": "fail",
+      "fails": 1,
+      "at": "2026-11-22T00:13:13+08:00"
+    },
+    "real-data-path": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:14:31+08:00",
+      "verdict": "pass",
+      "note": "符合：1) tw.py 正式路徑只從證交所 t187ap03_L、櫃買 mopsfin_t187ap03_O 抓資料，每列都帶 source URL 與 fetched_at；審查者用暫存 STOCKDASH_DB 重跑 fetch_tw() 得到 1996 檔（TWSE 1098/TPEx 898），2330=半導體業、6488=半導體業(.TWO)、2317=其他電子業，replace_market 寫入 DB 成功，與 evidence 一致。2) stockdash/ 底下沒有寫死股價、漲幅或公司清單；INDUSTRY_CODES 是例外允許的對照表，docstring 註明了來源（與 t187ap14 交叉比對）。3) fixture 只放在 tests/fixtures，內容是真實回應的前幾筆，stockdash/ 沒有引用。4) 抓取失敗時不會退回假資料：raise_for_status、空資料 raise、未知產業代碼 raise、replace_market 拒絕空清單。5) 這次沒有漲幅計算（不適用）。6) check_data.py 門檻沒有放寬（TW 1500）；checkpoints.md 只把 data-sanity/final-confirm 移到 rcp.4/rcp.6，decisions.md 有記錄理由。check_data 目前因 DB 還不存在而 fail，屬於 rcp.4 的範圍。附註（不影響本檢查點）：清單包含 10 檔存託憑證(91)，驗收條件寫的是普通股，請在 rcp.1 驗收或 data-sanity 時確認是否排除；fetch_tw 本身不寫 DB，寫入流程留待 rcp.4。",
+      "verdict_at": "2026-11-22T00:14:28+08:00",
+      "verdict_by": "ai-review"
+    },
+    "final-confirm": {
+      "status": "pending",
+      "fails": 0,
+      "at": "2026-11-22T00:13:13+08:00"
+    }
+  },
+  "checks": [
+    {
+      "at": "2026-11-22T00:13:13+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "......                                                                   [100%]\n6 passed in 0.18s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "data-sanity",
+          "when": "milestone",
+          "by": "command",
+          "title": "資料庫檔數、產業、時間戳合理",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "fail",
+          "output": "�䤣�� data\\stockdash.db�A�Х������Ƨ�s�]�Ҧp uv run python -m stockdash.update�^\n",
+          "run": "uv run python tools/check_data.py",
+          "fails": 1
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "deferred": true,
+          "fails": 0
+        },
+        {
+          "id": "final-confirm",
+          "when": "deliver",
+          "by": "human",
+          "title": "使用者實際使用後確認",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "使用者在真實環境中打開網頁，對照成功判準確認：\n- 首頁 3 秒內載入。\n- 隨機抽 3 檔台股、2 檔美股，把 1 年漲幅和 Yahoo 股市比對，誤差在 1 個百分點以內。\n- 產業分組和排序符合預期，沒有廣告。\n- （V2 之後）開盤時段報價延遲 ≤ 5 秒。\n回答「符合預期」，或「不符合，原因是…」。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "deferred": true,
+          "fails": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-22T00:13:44+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "......                                                                   [100%]\n6 passed in 0.31s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-22T00:14:31+08:00",
+      "passed": true,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "......                                                                   [100%]\n6 passed in 0.38s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pass",
+          "note": "符合：1) tw.py 正式路徑只從證交所 t187ap03_L、櫃買 mopsfin_t187ap03_O 抓資料，每列都帶 source URL 與 fetched_at；審查者用暫存 STOCKDASH_DB 重跑 fetch_tw() 得到 1996 檔（TWSE 1098/TPEx 898），2330=半導體業、6488=半導體業(.TWO)、2317=其他電子業，replace_market 寫入 DB 成功，與 evidence 一致。2) stockdash/ 底下沒有寫死股價、漲幅或公司清單；INDUSTRY_CODES 是例外允許的對照表，docstring 註明了來源（與 t187ap14 交叉比對）。3) fixture 只放在 tests/fixtures，內容是真實回應的前幾筆，stockdash/ 沒有引用。4) 抓取失敗時不會退回假資料：raise_for_status、空資料 raise、未知產業代碼 raise、replace_market 拒絕空清單。5) 這次沒有漲幅計算（不適用）。6) check_data.py 門檻沒有放寬（TW 1500）；checkpoints.md 只把 data-sanity/final-confirm 移到 rcp.4/rcp.6，decisions.md 有記錄理由。check_data 目前因 DB 還不存在而 fail，屬於 rcp.4 的範圍。附註（不影響本檢查點）：清單包含 10 檔存託憑證(91)，驗收條件寫的是普通股，請在 rcp.1 驗收或 data-sanity 時確認是否排除；fetch_tw 本身不寫 DB，寫入流程留待 rcp.4。",
+          "fails": 0
+        }
+      ]
+    }
+  ],
+  "resolution": {
+    "by": "norn",
+    "at": "2026-11-22T00:14:31+08:00",
+    "gate_id": "survey_all_things-29c"
+  },
   "waivers": [],
   "audit": [],
   "created": "2026-11-22T00:09:27+08:00",
-  "updated": "2026-11-22T00:09:27+08:00"
+  "updated": "2026-11-22T00:14:31+08:00",
+  "disabled_checkpoints": []
 }
