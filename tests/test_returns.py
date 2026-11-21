@@ -35,11 +35,24 @@ def test_insufficient_history_returns_none():
     assert r["ret_3y"] is None and r["ret_5y"] is None
 
 
-def test_adjusted_series_has_no_fake_drop_on_split():
-    # 還原價在分割日連續；若誤用未還原價會出現 -50%
-    adjusted = series([50, 51, 52, 53])
-    r = R.compute_returns(adjusted)
-    assert r["ret_1d"] > 0
+def test_split_and_dividend_do_not_create_fake_drop(monkeypatch):
+    """下載→計算的完整路徑：未還原價在 1 拆 2 時會出現 -50%，還原價不會。
+
+    fake_download 依 auto_adjust 回傳不同資料；若程式沒有要求還原價就會算出 -50%。
+    """
+    idx = pd.date_range("2024-01-01", periods=4, freq="B")
+    raw = [100.0, 102.0, 51.5, 52.0]  # 第 3 天 1 拆 2
+    adjusted = [50.0, 51.0, 51.5, 52.0]
+
+    def fake_download(tickers, auto_adjust=False, **kw):
+        vals = adjusted if auto_adjust else raw
+        cols = pd.MultiIndex.from_product([["Close"], tickers])
+        return pd.DataFrame([[v] for v in vals], index=idx, columns=cols)
+
+    monkeypatch.setattr(R.yf, "download", fake_download)
+    closes, _ = R.download_closes(["SPLIT"], date(2024, 1, 1))
+    rows, _ = R.build_return_rows({"SPLIT": "SPLIT"}, closes.iloc[:3])
+    assert rows[0]["ret_1d"] == pytest.approx(51.5 / 51.0 - 1)  # 約 +1%，不是 -50%
 
 
 def test_nan_and_too_short():

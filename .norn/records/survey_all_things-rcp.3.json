@@ -3,16 +3,116 @@
   "gate_id": "survey_all_things-yxc",
   "type": "dev",
   "verify": [],
-  "evidence": "",
+  "evidence": "新增 stockdash/returns.py：yf.download(auto_adjust=True) 分批 100 檔下載還原收盤價，失敗重試一次後回報不補值；compute_returns 以 N 個月前當天或之前最近交易日為基期，歷史不足回傳 None。tests/test_returns.py 9 個測試（含基期取最近交易日、上市不足、auto_adjust=True 斷言、失敗不補值）。實測 8 檔（2330/2317/6488/3008/NVDA/AAPL/BRK.B/JPM）全部算出 1d/1m/1y/3y/5y，無失敗。pytest 21 passed。",
   "important": false,
   "started": "2026-11-22T00:16:35+08:00",
   "review": null,
-  "checkpoints": {},
-  "checks": [],
-  "resolution": null,
+  "checkpoints": {
+    "tests-pass": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:18:00+08:00"
+    },
+    "real-data-path": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-11-22T00:18:00+08:00",
+      "verdict": "pass",
+      "note": "符合：(1) 來源為 yfinance yf.download(auto_adjust=True)（還原除權息與分割），stockdash/ 內沒有寫死股價或漲幅，假資料只出現在 tests/。(2) 基期取 last_date-DateOffset(months=N)『當天或之前最近的交易日』；實測 2330/NVDA 的 last=2026-11-20，5 年基期=2021-11-19（11-20 是週六），正確；上市不足 N 年回傳 None。(3) 失敗處理：用不存在的代號實測，重試後列入 failed，也不在 closes 裡，沒有補值；build_return_rows 對缺資料的代號回報 bad，並加上 fetched_at。(4) 實測確認是走還原價：2330 的 5y 用未還原價算是 2.236，用 Adj Close 算是 2.538，與 auto_adjust 的結果一致。(5) check_data.py 這次沒有改動；pytest 全部通過。附註（不在本檢查點範圍）：test_adjusted_series_has_no_fake_drop_on_split 只是把一條單調序列丟進去，沒有真的模擬除權息或分割，驗收條件要求的『除權息/分割案例』測試偏弱，建議補一個『原始價 vs 還原價』的對照案例。寫入 DB 與 fetch_errors 是在未 commit 的 update.py（rcp.4）。",
+      "verdict_at": "2026-11-22T00:17:57+08:00",
+      "verdict_by": "ai-review"
+    }
+  },
+  "checks": [
+    {
+      "at": "2026-11-22T00:16:54+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": ".....................                                                    [100%]\n21 passed in 1.09s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-11-22T00:18:00+08:00",
+      "passed": true,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": ".......................                                                  [100%]\n23 passed in 1.17s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pass",
+          "note": "符合：(1) 來源為 yfinance yf.download(auto_adjust=True)（還原除權息與分割），stockdash/ 內沒有寫死股價或漲幅，假資料只出現在 tests/。(2) 基期取 last_date-DateOffset(months=N)『當天或之前最近的交易日』；實測 2330/NVDA 的 last=2026-11-20，5 年基期=2021-11-19（11-20 是週六），正確；上市不足 N 年回傳 None。(3) 失敗處理：用不存在的代號實測，重試後列入 failed，也不在 closes 裡，沒有補值；build_return_rows 對缺資料的代號回報 bad，並加上 fetched_at。(4) 實測確認是走還原價：2330 的 5y 用未還原價算是 2.236，用 Adj Close 算是 2.538，與 auto_adjust 的結果一致。(5) check_data.py 這次沒有改動；pytest 全部通過。附註（不在本檢查點範圍）：test_adjusted_series_has_no_fake_drop_on_split 只是把一條單調序列丟進去，沒有真的模擬除權息或分割，驗收條件要求的『除權息/分割案例』測試偏弱，建議補一個『原始價 vs 還原價』的對照案例。寫入 DB 與 fetch_errors 是在未 commit 的 update.py（rcp.4）。",
+          "fails": 0
+        }
+      ]
+    }
+  ],
+  "resolution": {
+    "by": "norn",
+    "at": "2026-11-22T00:18:00+08:00",
+    "gate_id": "survey_all_things-yxc"
+  },
   "waivers": [],
   "audit": [],
   "created": "2026-11-22T00:09:30+08:00",
-  "updated": "2026-11-22T00:16:35+08:00",
+  "updated": "2026-11-22T00:18:00+08:00",
   "disabled_checkpoints": []
 }
