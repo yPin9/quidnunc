@@ -4,7 +4,7 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from stockdash import db
@@ -127,8 +127,9 @@ def event(event_id: int):
 
 
 @router.get("/article")
-def article(url: str):
+def article(url: str, response: Response):
     """頁內閱讀：即時擷取原文內文、不保存（擷取失敗時 ok=false 並附原因與 RSS 摘要）。"""
+    response.headers["Cache-Control"] = "no-store"  # 瀏覽器也不得把全文存進磁碟快取
     with closing(_con()) as con:
         rec = reader.get(con, url)
         if rec is None:

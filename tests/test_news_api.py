@@ -94,6 +94,8 @@ def test_article_reader_endpoint(client, monkeypatch):
     from stockdash.news import reader
 
     monkeypatch.setattr(reader, "extract", lambda u: (u, "第一段內容\n\n第二段內容"))
-    r = client.get("/api/article", params={"url": "http://a0"}).json()
+    resp = client.get("/api/article", params={"url": "http://a0"})
+    assert resp.headers["cache-control"] == "no-store"
+    r = resp.json()
     assert r["ok"] and r["paragraphs"] == ["第一段內容", "第二段內容"] and r["title"] == "軍售新聞"
     assert client.get("/api/article", params={"url": "http://evil"}).status_code == 404

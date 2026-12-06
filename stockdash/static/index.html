@@ -284,7 +284,7 @@ async function showArticle(box, url) {
   body.innerHTML = '<div class="note">載入原文中…</div>';
   box.querySelectorAll(".others button").forEach((b) => b.classList.toggle("cur", b.dataset.url === url));
   try {
-    const a = await api(`/api/article?${new URLSearchParams({ url })}`);
+    const a = await api(`/api/article?${new URLSearchParams({ url })}`, { cache: "no-store" });
     const orig = esc(safeUrl(a.final_url || a.url));
     const meta = `<div class="rmeta"><b>${esc(a.source)}</b><span>${ago(a.published_at)}</span>
       <a href="${orig}" target="_blank" rel="noopener noreferrer">開啟原文 ↗</a></div>`;
