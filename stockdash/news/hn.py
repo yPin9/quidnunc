@@ -48,6 +48,12 @@ def fetch_top(n: int = 60, workers: int = 16) -> list[dict]:
     ids = _get("topstories")[:n]
     if not ids:
         raise ValueError("HN topstories 回傳空清單")
+    def safe(i):
+        try:
+            return _get(f"item/{i}")
+        except Exception:  # noqa: BLE001 - 單則失敗就略過，不拖垮整批
+            return None
+
     with ThreadPoolExecutor(workers) as ex:
-        items = list(ex.map(lambda i: _get(f"item/{i}"), ids))
+        items = list(ex.map(safe, ids))
     return [a for a in (item_to_article(it, fetched_at) for it in items) if a]

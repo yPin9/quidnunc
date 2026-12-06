@@ -41,3 +41,15 @@ def test_hn_points_merge_into_existing_rss_article(tmp_path):
     store.save_articles(con, [hn.item_to_article(STORY, AT)])
     row = con.execute("select source, hn_points from articles").fetchall()
     assert len(row) == 1 and row[0][0] == "Ars Technica" and row[0][1] == 321
+
+
+def test_single_item_failure_is_skipped(monkeypatch):
+    def fake_get(path):
+        if path == "topstories":
+            return [42, 99]
+        if path == "item/99":
+            raise RuntimeError("timeout")
+        return STORY
+
+    monkeypatch.setattr(hn, "_get", fake_get)
+    assert [r["hn_id"] for r in hn.fetch_top(n=2)] == [42]
