@@ -25,7 +25,9 @@ def run(db_path: str | None = None, hn_n: int = 60) -> int:
     try:
         hn_rows = hn.fetch_top(hn_n)
         articles += hn_rows
-        log.append((hn.FEED_NAME, 1, len(hn_rows), None, fetch.now_iso()))
+        # 和 RSS 一致：一則都沒抓到就算失敗
+        log.append((hn.FEED_NAME, int(bool(hn_rows)), len(hn_rows),
+                    None if hn_rows else "沒有抓到任何文章", fetch.now_iso()))
     except Exception as e:  # noqa: BLE001
         log.append((hn.FEED_NAME, 0, 0, f"{type(e).__name__}: {e}"[:300], fetch.now_iso()))
     new = store.save_articles(con, articles)
@@ -58,7 +60,7 @@ def run(db_path: str | None = None, hn_n: int = 60) -> int:
     print(f"最近 {WINDOW_DAYS} 天 {len(rows)} 則文章 → {n_events} 個事件"
           f"（{multi} 個有 2 家以上報導）")
     print(f"完成，耗時 {time.time() - t0:.0f} 秒")
-    return 0 if ok >= len(log) // 2 else 1  # 超過一半來源失敗才算失敗
+    return 0 if ok * 2 > len(log) else 1  # 成功來源要超過一半
 
 
 def main(argv: list[str] | None = None) -> int:
