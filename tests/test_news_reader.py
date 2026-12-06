@@ -83,3 +83,41 @@ def test_check_public_rejects_non_http_and_private(monkeypatch):
         reader.check_public("file:///etc/passwd")
     with pytest.raises(ValueError, match="公開網路"):
         reader.check_public("http://router.local/")
+
+
+FIX = __import__("pathlib").Path(__file__).parent / "fixtures"
+
+
+@pytest.mark.parametrize("url,blocked", [
+    ("https://github.com/openssh/openssh-portable/commit/fc6f2653", True),
+    ("https://github.com/foo/bar/pull/12", True),
+    ("https://gitlab.com/foo/bar/-/merge_requests/3", True),
+    ("https://example.org/paper.pdf", True),
+    ("https://github.com/openai/mcpfs", False),          # 專案首頁（README）是可讀的文章
+    ("https://www.cna.com.tw/news/aopl/202612060017.aspx", False),
+])
+def test_non_article_urls(url, blocked):
+    assert bool(reader.NON_ARTICLE.search(url)) == blocked
+
+
+def test_code_diff_detected_but_prose_with_code_is_not():
+    diff = (FIX / "reader_diff.txt").read_text(encoding="utf-8")  # 真實 OpenSSH commit 擷取結果
+    assert reader.looks_like_code(diff)
+    prose = ("Implementing 128-bit atomics needs a compare-and-swap loop on most targets. "
+             "The code below shows the idea.\n" * 6 + "fn cas(p: *mut u128) -> bool { true }\n")
+    assert not reader.looks_like_code(prose)
+
+
+def test_github_chrome_text_removed_then_too_short(con, monkeypatch):
+    page = ("<html><body><article><p>You signed in with another tab or window. Reload to "
+            "refresh your session.</p><p>Dismiss alert</p><p>短內容</p></article></body></html>")
+    monkeypatch.setattr(reader.requests, "get", lambda u, **kw: Resp(page, u))
+    rec = reader.get(con, URLS[0])
+    assert not rec["ok"] and "擷取不到內文" in rec["error"]
+
+
+def test_blocked_url_not_fetched(con, monkeypatch):
+    monkeypatch.setattr(reader, "resolve", lambda u: "https://github.com/a/b/commit/123")
+    monkeypatch.setattr(reader.requests, "get", lambda u, **kw: pytest.fail("不應抓取"))
+    rec = reader.get(con, URLS[1])
+    assert not rec["ok"] and "不是文章" in rec["error"]

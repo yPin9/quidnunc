@@ -8,6 +8,7 @@
 """
 
 import ipaddress
+import re
 import socket
 import sqlite3
 from urllib.parse import urljoin, urlparse
@@ -21,6 +22,27 @@ MIN_CHARS = 200        # 少於這個字數多半是只抓到導覽列或影片�
 MAX_CHARS = 30000
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " \
      "Chrome/131.0 Safari/537.36"
+
+
+# 不是文章、擷取出來只會是亂碼的頁面：程式碼變更、檔案瀏覽、二進位檔
+NON_ARTICLE = re.compile(
+    r"^https?://(www\.)?(github\.com|gitlab\.com|codeberg\.org)/[^/]+/[^/]+/"
+    r"(-/)?(commit|commits|pull|compare|blob|tree|raw|merge_requests)/"
+    r"|^https?://raw\.githubusercontent\.com/"
+    r"|\.(pdf|zip|gz|tgz|png|jpe?g|gif|mp4|mp3)(\?|$)", re.I)
+# 網站介面文字（不是內文），擷取後移除
+CHROME_LINES = re.compile(
+    r"^(You signed (in|out) (with|in) another tab or window\..*|You switched accounts on another"
+    r" tab or window\..*|Dismiss alert|Reload to refresh your session\.?)$")
+CODE_SYMBOLS = set("{}();=<>/*#$_[]|\\&")
+
+
+def looks_like_code(text: str) -> bool:
+    """程式碼 diff 擷取出來是大量極短行（行號）與符號；一般文章（含少量程式碼範例）不會兩者都高。"""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    short = sum(len(ln) <= 6 for ln in lines) / len(lines)
+    sym = sum(ch in CODE_SYMBOLS for ch in text) / len(text)
+    return short >= 0.25 and sym >= 0.05
 
 
 def resolve(url: str) -> str:
@@ -64,11 +86,19 @@ def fetch_html(url: str) -> requests.Response:
 
 def extract(url: str) -> tuple[str, str]:
     """回傳（實際網址, 內文）。失敗丟例外，訊息給使用者看。"""
-    r = fetch_html(resolve(url))
+    real = resolve(url)
+    if NON_ARTICLE.search(real):
+        raise ValueError("這是程式碼變更或檔案頁面，不是文章，請開啟原文")
+    r = fetch_html(real)
+    if NON_ARTICLE.search(r.url):
+        raise ValueError("這是程式碼變更或檔案頁面，不是文章，請開啟原文")
     text = trafilatura.extract(r.text, url=r.url, include_comments=False,
                                include_tables=False, favor_precision=True) or ""
+    text = "\n".join(ln for ln in text.splitlines() if not CHROME_LINES.match(ln.strip()))
     if len(text) < MIN_CHARS:
         raise ValueError("擷取不到內文（可能是付費牆、影片頁或網站擋自動擷取）")
+    if looks_like_code(text):
+        raise ValueError("內容看起來是程式碼而不是文章，請開啟原文")
     return r.url, text[:MAX_CHARS]
 
 

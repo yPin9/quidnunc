@@ -1,0 +1,73 @@
+1-
+/* $OpenBSD: ssh-keygen.c,v 1.513 2026/12/03 08:40:32 djm Exp $ */
+1+
+/* $OpenBSD: ssh-keygen.c,v 1.514 2026/12/05 00:42:45 djm Exp $ */
+22
+/*
+33
+ * Author: Tatu Ylonen <ylo@cs.hut.fi>
+44
+ * Copyright (c) 1994 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
+@@ -273,6 +273,10 @@ ask_filename(struct passwd *pw, const char *prompt)
+273273
+		case KEY_MLDSA44_ED25519_CERT:
+274274
+			name = _PATH_SSH_CLIENT_ID_MLDSA44_ED25519;
+275275
+			break;
+276+
+		case KEY_MLDSA87_P384:
+277+
+		case KEY_MLDSA87_P384_CERT:
+278+
+			name = _PATH_SSH_CLIENT_ID_MLDSA87_P384;
+279+
+			break;
+276280
+		default:
+277281
+			fatal("bad key type");
+278282
+		}
+@@ -1051,6 +1055,10 @@ do_gen_all_hostkeys(struct passwd *pw)
+10511055
+#ifdef USE_MLDSA
+10521056
+		{ "mldsa44-ed25519", "MLDSA44-ED25519",
+10531057
+		     _PATH_HOST_MLDSA44_ED25519_KEY_FILE },
+1058+
+# ifdef WITH_OPENSSL
+1059+
+		{ "mldsa87-p384", "MLDSA87-P384",
+1060+
+		     _PATH_HOST_MLDSA87_P384_KEY_FILE },
+1061+
+# endif /* WITH_OPENSSL */
+10541062
+#endif
+10551063
+		{ NULL, NULL, NULL }
+10561064
+	};
+@@ -3444,8 +3452,8 @@ usage(void)
+34443452
+	fprintf(stderr,
+34453453
+	    "usage: ssh-keygen [-q] [-a rounds] [-b bits] [-C comment] [-f output_keyfile]\n"
+34463454
+	    "                  [-m format] [-N new_passphrase] [-O option]\n"
+3447-
+	    "                  [-t ecdsa|ecdsa-sk|ed25519|ed25519-sk|mldsa44-ed25519|rsa]\n"
+3448-
+	    "                  [-w provider] [-Z cipher]\n"
+3455+
+	    "                  [-t ecdsa|ecdsa-sk|ed25519|ed25519-sk|mldsa44-ed25519|\n"
+3456+
+	    "                      mldsa87-p384|rsa] [-w provider] [-Z cipher]\n"
+34493457
+	    "       ssh-keygen -p [-a rounds] [-f keyfile] [-m format] [-N new_passphrase]\n"
+34503458
+	    "                   [-P old_passphrase] [-Z cipher]\n"
+34513459
+#ifdef WITH_OPENSSL
