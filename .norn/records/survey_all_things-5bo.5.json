@@ -3,15 +3,203 @@
   "gate_id": "survey_all_things-kz2",
   "type": "dev",
   "verify": [],
-  "evidence": "",
+  "evidence": "依審查（fail）修正：HN 回傳空清單時記為失敗（與 RSS 一致）；回傳碼改為成功來源數*2 > 來源總數。新增 2 個測試（HN 空結果記失敗；48 個來源 24 成功回 1、25 成功回 0），舊版 update.py 這 2 個都失敗。端對端測試改為 HN 回 1 則（原設定 3 來源只 1 成功，依新規則應回 1）。實跑 data/stockdash.db 回傳 0、check_news 通過。pytest 72 passed。",
   "important": false,
-  "started": null,
+  "started": "2026-12-06T15:14:35+08:00",
   "review": null,
-  "checkpoints": {},
-  "checks": [],
-  "resolution": null,
+  "checkpoints": {
+    "tests-pass": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-12-06T15:27:43+08:00"
+    },
+    "news-sanity": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-12-06T15:27:43+08:00"
+    },
+    "real-data-path": {
+      "status": "pass",
+      "fails": 1,
+      "at": "2026-12-06T15:27:43+08:00",
+      "verdict": "pass",
+      "note": "複審 9835973。(1) HN 失敗處理：update.py 在 fetch_top 回傳空清單時記 ok=0、error='沒有抓到任何文章'，和 RSS 解析不到文章就記失敗的做法一致，符合。(2) 回傳碼：改成 ok*2 > len(log)，剛好一半成功時回傳 1，和註解一致，符合。新測試有效：把 update.py 換回 9835973^ 的版本後，test_hn_empty_result_is_failure 和 test_exit_code_requires_majority_of_sources 都失敗（24/48 時舊版回傳 0）；還原後 72 passed，ruff 通過。端對端測試的修改合理：舊 mock 讓 HN 回空清單，修正後空結果算失敗，3 個來源只剩 1 個成功，回傳碼本來就該是 1。改成 HN 回 1 則 fixture（只在 tests/ 內），變成 2/3 成功；事件數斷言也從 2 改成 3，配合多出來的那則，斷言比較嚴格、沒有放寬，失敗來源的斷言也還在。在 DB 副本上實跑 update：47/47 成功、新增 1 則、7 天內 1400 則對應 1309 個事件，exit 0；check_news 通過。資料路徑沿用上次的判定：只來自真實 RSS/HN，沒有寫死內容，失敗也不會補資料。",
+      "verdict_at": "2026-12-06T15:27:38+08:00",
+      "verdict_by": "ai-review"
+    }
+  },
+  "checks": [
+    {
+      "at": "2026-12-06T15:15:07+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "......................................................................   [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n70 passed, 1 warning in 2.75s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "news-sanity",
+          "when": "before_done",
+          "by": "command",
+          "title": "新聞來源數、各大類、時間戳合理",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "news-sanity: 24h 內 42 個來源有文章、6h 內 47 個來源抓取成功；財經 117、科技 184、國防 152、國際 164、兩岸 108、能源與氣候 68、科學與太空 67；最近抓取 2026-12-06T07:14:49+00:00\n",
+          "run": "uv run python tools/check_news.py",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；只存標題、RSS 提供的短描述與連結，不抓全文轉載。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-12-06T15:26:21+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "........................................................................ [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n72 passed, 1 warning in 2.65s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "news-sanity",
+          "when": "before_done",
+          "by": "command",
+          "title": "新聞來源數、各大類、時間戳合理",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "news-sanity: 24h 內 42 個來源有文章、6h 內 47 個來源抓取成功；財經 117、科技 186、國防 155、國際 169、兩岸 108、能源與氣候 68、科學與太空 67；最近抓取 2026-12-06T07:26:10+00:00\n",
+          "run": "uv run python tools/check_news.py",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；只存標題、RSS 提供的短描述與連結，不抓全文轉載。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "fail",
+          "note": "符合：資料只來自真實 RSS/HN API，失敗 RSS 來源只寫 news_fetch_log、不補資料；沒有寫死標題或事件；只存標題、280 字內的描述和連結；fetched_at 有記錄。用 DB 副本實跑 update 回傳 0（47/47 成功），check_news 通過。events 是 id 1..1300 連續、只有一個 computed_at，沒有殘留舊事件；沒有任何 event_id 指向不存在的事件；7 天內 1392 則全部有 event_id；n_articles 與實際成員數全部相符；沒有空事件。pytest 70 passed，ruff 通過。不符合 1（HN 失敗處理）：hn.fetch_top 的每則 item 失敗時 safe() 回傳 None，結果是空清單，update.py 仍記 ('Hacker News', 1, 0)，等於把失敗的來源記成成功。RSS 解析不到文章時會拋錯並記失敗，兩邊處理不一致。不符合 2（回傳碼）：update.py 的 return 0 if ok >= len(log)//2 有 off-by-one。模擬 47 個來源中 24 個失敗（HN 拋錯、RSS 23/46 成功）時印出 23/47 仍回傳 0，和註解『超過一半來源失敗才算失敗』矛盾。建議：fetch_top 結果為空時拋錯（或 update 判斷 n==0 記為失敗）；回傳碼改成 ok*2 > len(log)（或 failed*2 <= len(log)）；補上這兩種情況的測試。",
+          "fails": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-12-06T15:27:43+08:00",
+      "passed": true,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "........................................................................ [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n72 passed, 1 warning in 2.77s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "news-sanity",
+          "when": "before_done",
+          "by": "command",
+          "title": "新聞來源數、各大類、時間戳合理",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "news-sanity: 24h 內 42 個來源有文章、6h 內 47 個來源抓取成功；財經 117、科技 186、國防 155、國際 169、兩岸 108、能源與氣候 68、科學與太空 67；最近抓取 2026-12-06T07:26:10+00:00\n",
+          "run": "uv run python tools/check_news.py",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；只存標題、RSS 提供的短描述與連結，不抓全文轉載。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pass",
+          "note": "複審 9835973。(1) HN 失敗處理：update.py 在 fetch_top 回傳空清單時記 ok=0、error='沒有抓到任何文章'，和 RSS 解析不到文章就記失敗的做法一致，符合。(2) 回傳碼：改成 ok*2 > len(log)，剛好一半成功時回傳 1，和註解一致，符合。新測試有效：把 update.py 換回 9835973^ 的版本後，test_hn_empty_result_is_failure 和 test_exit_code_requires_majority_of_sources 都失敗（24/48 時舊版回傳 0）；還原後 72 passed，ruff 通過。端對端測試的修改合理：舊 mock 讓 HN 回空清單，修正後空結果算失敗，3 個來源只剩 1 個成功，回傳碼本來就該是 1。改成 HN 回 1 則 fixture（只在 tests/ 內），變成 2/3 成功；事件數斷言也從 2 改成 3，配合多出來的那則，斷言比較嚴格、沒有放寬，失敗來源的斷言也還在。在 DB 副本上實跑 update：47/47 成功、新增 1 則、7 天內 1400 則對應 1309 個事件，exit 0；check_news 通過。資料路徑沿用上次的判定：只來自真實 RSS/HN，沒有寫死內容，失敗也不會補資料。",
+          "fails": 1
+        }
+      ]
+    }
+  ],
+  "resolution": {
+    "by": "norn",
+    "at": "2026-12-06T15:27:44+08:00",
+    "gate_id": "survey_all_things-kz2"
+  },
   "waivers": [],
   "audit": [],
   "created": "2026-12-06T14:37:10+08:00",
-  "updated": "2026-12-06T14:37:10+08:00"
+  "updated": "2026-12-06T15:27:44+08:00",
+  "disabled_checkpoints": []
 }

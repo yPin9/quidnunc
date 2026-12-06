@@ -1,0 +1,198 @@
+{
+  "bead_id": "survey_all_things-5bo.8",
+  "gate_id": "survey_all_things-sr1",
+  "type": "dev",
+  "verify": [],
+  "evidence": "依審查（fail：瀏覽器磁碟快取存了全文）使用者選修正：commit e8d3cc2，/api/article 回應加 Cache-Control: no-store，前端 fetch 加 cache: 'no-store'；測試斷言標頭存在。實際伺服器 curl 確認回應有 cache-control: no-store；Playwright 展開 0.47 秒、13 段、未開新分頁。pytest 79 passed。",
+  "important": false,
+  "started": "2026-12-06T15:34:25+08:00",
+  "review": null,
+  "checkpoints": {
+    "tests-pass": {
+      "status": "pass",
+      "fails": 0,
+      "at": "2026-12-06T21:58:53+08:00"
+    },
+    "real-data-path": {
+      "status": "pass",
+      "fails": 2,
+      "at": "2026-12-06T21:58:53+08:00",
+      "verdict": "pass",
+      "note": "判定：符合。上次唯一缺口已修（e8d3cc2）。(1) 瀏覽器快取：執行中伺服器 /api/article 回應實測有 cache-control: no-store；用 playwright 1.58 持久設定檔 Chromium 開 127.0.0.1:8765，對中央社 aopl/202612060106 各呼叫一次帶 cache:'no-store' 與不帶的 fetch（ok=true、10 段），關閉後掃描整個設定檔，3 個內文片段零命中；同時以 index.html 的『載入原文中』作正向對照，確實在 Cache_Data/f_000001 命中，證明掃描方法有效。測試設定檔已刪除。(2) 修法走預期路徑：伺服器端標頭（不只靠前端），前端 fetch 也加 cache:'no-store'，tests/test_news_api.py 斷言標頭。(3) 沒有退步：e8d3cc2 只改 api.py/index.html/測試 3 檔共 7 行；資料庫表仍為 stocks/returns/fetch_errors/articles/events/saved/news_fetch_log，沒有全文表；127.0.0.1/admin 仍回 404；回應欄位不含 fetched_at。上次已符合的規則文字、reader 不寫入、失敗不補內容、SSRF 轉址檢查、XSS 跳脫都沒有被這次修改動到。(4) uv run pytest 79 passed；ruff All checks passed。",
+      "verdict_at": "2026-12-06T21:58:48+08:00",
+      "verdict_by": "ai-review"
+    }
+  },
+  "checks": [
+    {
+      "at": "2026-12-06T15:38:15+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "........................................................................ [ 93%]\n.....                                                                    [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n77 passed, 1 warning in 3.07s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；只存標題、RSS 提供的短描述與連結，不抓全文轉載。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pending",
+          "note": "",
+          "fails": 0
+        }
+      ]
+    },
+    {
+      "at": "2026-12-06T15:44:50+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "........................................................................ [ 91%]\n.......                                                                  [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n79 passed, 1 warning in 2.94s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；資料庫只存標題、RSS 提供的短描述與連結。頁內閱讀可在使用者點開時即時擷取原文全文、只回傳給本機畫面，不得存進資料庫或檔案、不得公開或轉載（使用者 2026-12-06 決定）；擷取失敗要顯示原因，不補內容。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "fail",
+          "note": "判定：不符合，原因是判斷標準互相衝突，且沒有記錄決策；技術路徑本身正確。\n不符合：標準新聞部分寫『只存標題、RSS 提供的短描述與連結，不抓全文轉載』。e73e41d 會抓原文全文並永久存進 data/stockdash.db 的 article_text 表（目前 37 則，最長 30000 字）。存下的中央社內文連頁尾的『非經授權，不得轉載』也一起存了。這是使用者要求的功能，但 decisions.md 沒有記錄『個人閱讀可抓全文並快取』的決策，checkpoints.md 也沒有調整，所以依現行標準無法判定為符合。\n符合：(1) 內文確實是擷取來的。抽查中央社 ahel/202612060080 與央廣 pid=1055766（Google News 還原），快取內文和原網頁的關鍵句一致；畫面截圖顯示 13 段真實內文。(2) 擷取失敗不顯示假內容：Reuters 401、Guardian 403、LessWrong 無內文都是 ok=false，附原因與 RSS 摘要，沒有補任何內容。(3) 不在資料庫裡的網址：127.0.0.1、file:// 都回 404。(4) 段落、來源、錯誤訊息都經 esc，連結經 safeUrl。(5) 第二次讀快取（有測試）。(6) pytest 77 passed；measure_news：0.07 秒展開、沒開新分頁、沒有 JS 錯誤。\n建議：請使用者決定是否接受全文快取。接受的話，在 decisions.md 記錄理由與範圍（例如只供個人閱讀、不對外提供，可考慮設保存期限），再由使用者核准修改標準文字，之後重新審查。不要為了過關直接改標準。\n小缺口（不影響判定）：失敗結果會永久快取，逾時等暫時錯誤只能用 API 的 refresh=1 重抓，介面沒有入口；requests 會跟著轉址走，Google 還原後的網址也沒有排除內網 IP，還有一點 SSRF 風險；中央社內文混入了贊助與版權聲明的文字。",
+          "fails": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-12-06T21:57:15+08:00",
+      "passed": false,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "........................................................................ [ 91%]\n.......                                                                  [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n79 passed, 1 warning in 2.59s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；資料庫只存標題、RSS 提供的短描述與連結。頁內閱讀可在使用者點開時即時擷取原文全文、只回傳給本機畫面，不得存進資料庫或檔案、不得公開或轉載（使用者 2026-12-06 決定）；擷取失敗要顯示原因，不補內容。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "fail",
+          "note": "判定：不符合，只差一個缺口，容易修。不符合：瀏覽器磁碟快取裡留有全文。/api/article 的回應沒有 Cache-Control 標頭，前端 api() 用預設的 fetch 快取模式。我用 playwright 開持久設定檔的 Chromium，對中央社 aopl/202612060106 呼叫一次 /api/article，關掉後在 Default/Cache/Cache_Data/data_2 找到內文片段。新規則寫『不得存進資料庫或檔案』，使用者也要求確認沒有任何地方保存全文，所以全文落在瀏覽器快取檔裡，依標準不能判符合。建議修法：article() 回應加上 Cache-Control: no-store（前端 fetch 可以另外加 cache:'no-store'），再補一個測試確認有這個標頭。符合：(1) 規則文字忠於使用者的『接受，但不存檔』：寫的是即時擷取、只回傳給本機畫面、不得存進資料庫或檔案、不得公開或轉載，沒有額外放寬；decisions.md 有記錄。(2) 資料庫：article_text 已 drop，目前只剩 articles/events/saved/returns/stocks/fetch_errors/news_fetch_log，saved 只存網址和標題；reader.py 不寫任何表，也沒有模組層級快取或 lru_cache；前端關閉閱讀區就移除 DOM，localStorage 只存已讀網址。(3) 執行中的伺服器已經是新程式：回應沒有 fetched_at，中央社可以即時取得 10 段。(4) 擷取失敗不補內容：ok=false、text=None，只附 RSS 摘要，有測試。(5) SSRF：資料庫以外的網址回 404（實測 127.0.0.1/admin）；每次轉址都 allow_redirects=False 並重新 check_public（is_global），有測試。小缺口：檢查和連線時各解析一次 DNS，有 DNS rebinding 的時間差，個人用途可以接受。(6) XSS：段落、來源、錯誤訊息都經 esc（含單引號），連結經 safeUrl 和 esc。(7) uv run pytest 全部通過；ruff 通過。",
+          "fails": 2
+        }
+      ]
+    },
+    {
+      "at": "2026-12-06T21:58:53+08:00",
+      "passed": true,
+      "results": [
+        {
+          "kind": "evidence",
+          "source": "type:dev",
+          "ok": true
+        }
+      ],
+      "checkpoints": [
+        {
+          "id": "tests-pass",
+          "when": "before_done",
+          "by": "command",
+          "title": "完成前測試全過",
+          "on_fail": "fix",
+          "max_fix": 3,
+          "criteria": "",
+          "requires": [],
+          "status": "pass",
+          "output": "........................................................................ [ 91%]\n.......                                                                  [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\backup\\work\\survey_all_things\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n79 passed, 1 warning in 3.32s\n",
+          "run": "uv run pytest",
+          "fails": 0
+        },
+        {
+          "id": "real-data-path",
+          "when": "before_done",
+          "by": "ai-review",
+          "title": "資料來自真實來源，非假資料",
+          "on_fail": "pause",
+          "max_fix": 3,
+          "criteria": "判斷這次的改動，資料是不是**走正確路徑**取得的。\n\n**正確的路徑**：\n- 正式程式碼從真實來源抓取資料（證交所/櫃買 OpenAPI、yfinance、S&P 500 成分股清單、Fugle、Alpaca、Finnhub、RSS），存進 `data/stockdash.db`，並記錄 `fetched_at`。\n- 網頁只讀 API 或資料庫，不在前端或後端寫死股價、漲幅、新聞。\n- 漲幅用還原股價（adjusted close）計算；近 N 年漲幅 = 今天的還原價 ÷ N 年前最接近那天的還原價 − 1。\n- 測試可以用固定的假資料（fixture），但只能出現在 `tests/` 底下。\n\n**捷徑（看到就判不通過）**：\n- `stockdash/` 或前端檔案裡有寫死的股價、漲幅、公司清單（產業對照表這種設定檔例外，但要註明來源）。\n- 抓取失敗時默默改用假資料或舊資料，而且畫面上沒有提示。\n- 用未還原的收盤價算多年漲幅。\n- 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。\n\n**新聞部分（全向新聞）**：\n- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；資料庫只存標題、RSS 提供的短描述與連結。頁內閱讀可在使用者點開時即時擷取原文全文、只回傳給本機畫面，不得存進資料庫或檔案、不得公開或轉載（使用者 2026-12-06 決定）；擷取失敗要顯示原因，不補內容。\n- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。\n- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。\n\n**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。\n\n> data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。",
+          "requires": [],
+          "status": "pass",
+          "note": "判定：符合。上次唯一缺口已修（e8d3cc2）。(1) 瀏覽器快取：執行中伺服器 /api/article 回應實測有 cache-control: no-store；用 playwright 1.58 持久設定檔 Chromium 開 127.0.0.1:8765，對中央社 aopl/202612060106 各呼叫一次帶 cache:'no-store' 與不帶的 fetch（ok=true、10 段），關閉後掃描整個設定檔，3 個內文片段零命中；同時以 index.html 的『載入原文中』作正向對照，確實在 Cache_Data/f_000001 命中，證明掃描方法有效。測試設定檔已刪除。(2) 修法走預期路徑：伺服器端標頭（不只靠前端），前端 fetch 也加 cache:'no-store'，tests/test_news_api.py 斷言標頭。(3) 沒有退步：e8d3cc2 只改 api.py/index.html/測試 3 檔共 7 行；資料庫表仍為 stocks/returns/fetch_errors/articles/events/saved/news_fetch_log，沒有全文表；127.0.0.1/admin 仍回 404；回應欄位不含 fetched_at。上次已符合的規則文字、reader 不寫入、失敗不補內容、SSRF 轉址檢查、XSS 跳脫都沒有被這次修改動到。(4) uv run pytest 79 passed；ruff All checks passed。",
+          "fails": 2
+        }
+      ]
+    }
+  ],
+  "resolution": {
+    "by": "norn",
+    "at": "2026-12-06T21:58:54+08:00",
+    "gate_id": "survey_all_things-sr1"
+  },
+  "waivers": [],
+  "audit": [],
+  "created": "2026-12-06T15:34:24+08:00",
+  "updated": "2026-12-06T21:58:54+08:00",
+  "disabled_checkpoints": []
+}
