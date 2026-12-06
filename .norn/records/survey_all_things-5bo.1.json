@@ -1,0 +1,18 @@
+{
+  "bead_id": "survey_all_things-5bo.1",
+  "gate_id": "survey_all_things-tmn",
+  "type": "dev",
+  "verify": [],
+  "evidence": "",
+  "important": false,
+  "started": "2026-12-06T14:38:01+08:00",
+  "review": null,
+  "checkpoints": {},
+  "checks": [],
+  "resolution": null,
+  "waivers": [],
+  "audit": [],
+  "created": "2026-12-06T14:37:03+08:00",
+  "updated": "2026-12-06T14:38:01+08:00",
+  "disabled_checkpoints": []
+}

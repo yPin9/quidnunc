@@ -49,6 +49,11 @@ checkpoints:
 - 用未還原的收盤價算多年漲幅。
 - 為了讓 `tools/check_data.py` 通過，修改它的門檻或檢查邏輯，卻沒有在 `.norn/decisions.md` 記錄理由。
 
-**要看的證據**：diff、資料抓取模組、`tools/check_data.py` 的輸出。
+**新聞部分（全向新聞）**：
+- 正確路徑：新聞從 RSS / Hacker News API 即時抓取，存進資料庫並記錄 `fetched_at`、原文連結與來源；只存標題、RSS 提供的短描述與連結，不抓全文轉載。
+- 分類用 `stockdash/news/` 裡的關鍵字規則；評估用的標註資料集（tests/ 或 data/eval）必須在調整規則**之前**建立，不能邊看結果邊改標註答案。
+- 捷徑（判不通過）：寫死新聞標題或事件；某個來源抓取失敗時用舊資料或假資料冒充新的；為了讓抽查或 `tools/check_news.py` 通過而改標註答案或放寬門檻卻沒記錄理由。
+
+**要看的證據**：diff、資料抓取模組、`tools/check_data.py` / `tools/check_news.py` 的輸出。
 
 > data-sanity 設在 rcp.4、final-confirm 設在 rcp.6 的任務層（見 .norn/checkpoints/）。
