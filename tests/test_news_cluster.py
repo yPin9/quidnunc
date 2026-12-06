@@ -71,6 +71,10 @@ def test_window_and_language_separate():
 def test_outlet_normalization_counts_one_outlet():
     assert C.outlet("自由 國際") == C.outlet("自由時報") == C.outlet("自由財經") == "自由時報"
     assert C.outlet("BBC World") == C.outlet("BBC Business") == "BBC"
+    assert C.outlet("TechNews 科技新報") == C.outlet("科技新報") == "科技新報"
+    assert C.outlet("UDN") == C.outlet("經濟日報") == C.outlet("世界新聞網") == "聯合報系"
+    assert C.outlet("旺得富理財網") == C.outlet("工商時報") == "中時"
+    assert C.outlet("Defense News") == C.outlet("Military Times")
     assert C.outlet("Ars Technica") == "Ars Technica"
     members = [art("x", "zh", "自由 國際"), art("x", "zh", "自由時報"),
                art("x", "zh", "中央社 政治")]
@@ -89,6 +93,10 @@ def test_hot_score_prefers_more_sources_and_fresher():
     old = [art("c", "zh", s, hours=-30) for s in ("中央社", "自由時報", "UDN", "Yahoo")]
     s_many, s_few, s_old = (C.summarize(m, now)["score_hot"] for m in (many, few, old))
     assert s_many > s_few and s_many > s_old
+    # 2 家、6 小時前的事件，排在剛發布 1 小時的單一來源文章前面
+    two = C.summarize([art("d", "zh", s, hours=4) for s in ("中央社", "自由時報")], now)
+    fresh = C.summarize([art("e", "zh", "中央社", hours=9)], now)
+    assert two["score_hot"] > fresh["score_hot"]
 
 
 def test_hn_points_add_to_score():
@@ -108,3 +116,38 @@ def test_category_majority_and_representative_prefers_direct_rss():
     s = C.summarize(members, time.time())
     assert s["category"] == "國防"
     assert s["title"] == "中國公然測試太空武器"  # 直接 RSS 優先於聚合來源
+
+
+def test_event_span_limited_from_first_article():
+    """每篇只和前一篇相隔 30 小時，但整個事件不能超過 48 小時。"""
+    t = "美中俄太空軍備競賽升溫 北約示警"
+    arts = [art(t, "zh", src, hours=h) for src, h in (("中央社 國際", 0), ("自由 國際", 30),
+                                                      ("UDN", 60))]
+    ev = C.cluster(background() + arts)
+    first = event_of(ev, t)
+    assert arts[0] in first and arts[2] not in first
+
+
+def test_no_chaining_through_bridge_article():
+    """大事件吸進一篇沾邊的文章 B 後，只像 B 的 C 不能再被串進來。"""
+    core = [art(t, "zh", src, h) for t, src, h in (
+        ("美軍印太司令：中國公然測試太空武器 揭開太空戰面紗", "中央社 國際", 0),
+        ("美軍印太司令：中國首度測試太空軌道武器 太空戰爭面紗已揭開", "自由 國際", 1),
+        ("中國高調測試太空武器 美印太司令：明目張膽讓我很驚訝", "UDN", 2),
+    )]
+    b = art("中國測試太空武器揭開太空戰面紗 德國擬砸2400億建立太空作戰能力", "zh", "Yahoo新聞", 3)
+    c = art("德國擬砸2400億建立太空作戰能力 國防部長宣布新軍種", "zh", "公視新聞", 4)
+    ev = C.cluster(background() + core + [b, c])
+    assert b in event_of(ev, core[0]["title"])  # B 確實被併入（否則這個測試沒有意義）
+    assert event_of(ev, core[0]["title"]) is not event_of(ev, c["title"])
+
+
+def test_same_outlet_daily_reports_not_merged():
+    """同一家媒體每天的例行報導（共機動態）不是同一事件；同一家媒體的系列文也不互相合併。"""
+    d1 = art("中共解放軍臺海周邊海、空域動態", "zh", "中華民國國防部- 全球資訊網")
+    d2 = art("中共解放軍臺海周邊海、空域動態", "zh", "青年日報", 24)
+    p1 = art("Surfshark Promo Codes: 87% Off | December 2026", "en", "Wired")
+    p2 = art("30% Off Canon Promo Codes | December 2026", "en", "Wired")
+    ev = C.cluster(background() + [d1, d2, p1, p2])
+    assert not any(d1 in e and d2 in e for e in ev)
+    assert event_of(ev, p1["title"]) is not event_of(ev, p2["title"])
