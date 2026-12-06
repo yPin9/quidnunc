@@ -23,6 +23,34 @@ create table if not exists articles (
 );
 create index if not exists idx_articles_published on articles(published_at);
 create index if not exists idx_articles_event on articles(event_id);
+create table if not exists events (
+    id            integer primary key,
+    title         text not null,
+    url           text not null,
+    lang          text not null,
+    category      text not null,
+    categories    text,
+    topics        text,
+    n_sources     integer not null,
+    n_articles    integer not null,
+    outlets       text,
+    first_seen    text not null,
+    last_seen     text not null,
+    hn_points     integer,
+    hn_comments   integer,
+    score_hot     real,
+    score_best    real,
+    computed_at   text not null
+);
+create index if not exists idx_events_hot on events(score_hot);
+-- 收藏與稍後閱讀：以文章網址為鍵（事件每次更新會重新編號，網址不會變）
+create table if not exists saved (
+    url      text not null,
+    kind     text not null,      -- star / later
+    title    text,
+    saved_at text not null,
+    primary key (url, kind)
+);
 create table if not exists news_fetch_log (
     feed   text,
     ok     integer,
@@ -65,3 +93,25 @@ def log_fetch(con: sqlite3.Connection, rows: list[tuple]) -> None:
     init(con)
     con.executemany("insert into news_fetch_log values (?, ?, ?, ?, ?)", rows)
     con.commit()
+
+
+EVENT_COLS = (
+    "title", "url", "lang", "category", "categories", "topics", "n_sources", "n_articles",
+    "outlets", "first_seen", "last_seen", "hn_points", "hn_comments", "score_hot",
+    "score_best", "computed_at",
+)
+
+
+def replace_events(con: sqlite3.Connection, events: list[tuple[dict, list[int]]]) -> int:
+    """以新算出的事件取代舊事件。events: [(事件資料, 文章 id 清單)]。"""
+    init(con)
+    con.execute("delete from events")
+    con.execute("update articles set event_id=null")
+    sql = (f"insert into events ({', '.join(EVENT_COLS)}) "
+           f"values ({', '.join('?' for _ in EVENT_COLS)})")
+    for ev, ids in events:
+        cur = con.execute(sql, tuple(ev.get(c) for c in EVENT_COLS))
+        con.executemany("update articles set event_id=? where id=?",
+                        [(cur.lastrowid, i) for i in ids])
+    con.commit()
+    return len(events)
