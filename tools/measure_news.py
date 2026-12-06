@@ -16,6 +16,8 @@ OUT = Path(sys.argv[2] if len(sys.argv) > 2 else "data/screens")
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         b = p.chromium.launch()
