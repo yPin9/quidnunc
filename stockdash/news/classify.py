@@ -1,4 +1,4 @@
-"""關鍵字分類：7 大類 › 主題。不使用 AI。
+"""關鍵字分類：11 大類 › 主題。不使用 AI。
 
 規則：
 - 中文關鍵字以子字串比對；英文關鍵字比對前後不是英文字母（避免 AI 命中 said）。
@@ -97,12 +97,64 @@ TAXONOMY: dict[str, dict[str, list[str]]] = {
                "Starship", "rocket", "satellite", "satellites", "launch", "moon", "lunar",
                "Mars", "orbit", "astronaut", "太空人", "銀河", "galaxy", "exoplanet", "telescope",
                "望遠鏡", "space", "天文"],
-        "醫療與健康": ["癌", "疫苗", "新藥", "醫療", "醫學", "臨床", "WHO", "cancer", "vaccine",
-                  "FDA", "clinical", "disease", "病毒", "virus", "健康",
-                  "hospital"],
         "科學研究": ["科學家", "研究團隊", "物理", "化學", "生物", "基因", "演化", "scientists",
                  "researchers", "physics", "quantum", "量子", "biology", "gene", "DNA", "fossil",
                  "化石", "species", "wildlife", "chemistry"],
+    },
+    # ── 2026-12-07 新增（5bo.11）。原「科學與太空›醫療與健康」併入「健康與醫療」。──
+    "健康與醫療": {
+        "疾病與治療": ["癌", "腫瘤", "中風", "失智", "糖尿病", "高血壓", "心臟病", "慢性病",
+                  "病患", "病人", "罹患", "症狀", "治療", "手術", "醫師", "醫生", "醫院",
+                  "醫療", "醫學", "臨床", "cancer", "tumor", "stroke", "dementia", "diabetes",
+                  "patients", "patient", "symptoms", "treatment", "surgery", "doctors",
+                  "hospital", "hospitals", "clinical", "disease", "illness", "NHS"],
+        "傳染病與公衛": ["疫苗", "病毒", "感染", "流感", "新冠", "登革熱", "腸病毒", "疫情",
+                    "確診", "疾管署", "衛福部", "公衛", "食安", "vaccine", "vaccines", "virus",
+                    "infection", "flu", "COVID", "outbreak", "CDC", "WHO", "public health"],
+        "藥物與生技": ["新藥", "藥物", "藥廠", "製藥", "生技", "健保", "FDA", "drug", "drugs",
+                  "pharma", "biotech", "medicine", "medication"],
+        "身心保健": ["健康", "飲食", "減肥", "營養", "熱量", "睡眠", "保健", "長照", "心理健康",
+                 "憂鬱", "焦慮", "health", "diet", "nutrition", "obesity", "sleep",
+                 "mental health", "depression", "anxiety"],
+    },
+    "社會與法治": {
+        "司法與犯罪": ["法院", "地院", "高院", "判決", "判刑", "起訴", "羈押", "地檢署",
+                  "檢察官", "檢方", "警方", "警察", "逮捕", "嫌犯", "殺人", "詐騙", "詐團",
+                  "毒品", "性侵", "竊盜", "酒駕", "court", "judge", "sentenced", "prosecutors",
+                  "police", "arrested", "murder", "fraud", "scam", "lawsuit", "convicted",
+                  "jury", "crime"],
+        "事故與災害": ["車禍", "火災", "火警", "墜樓", "溺水", "意外", "地震", "豪雨", "淹水",
+                  "消防", "救災", "crash", "accident", "earthquake", "flood", "flooding",
+                  "rescue", "wildfire"],
+        "教育與勞動": ["學生", "學校", "教育部", "大學", "老師", "教師", "勞工", "勞動部",
+                  "最低工資", "罷工", "工會", "students", "school", "schools", "teachers",
+                  "university", "workers", "strike", "union"],
+        "生活與交通": ["交通部", "捷運", "台鐵", "高鐵", "公車", "民眾", "居民", "社區", "移工",
+                  "社福", "少子化", "高齡", "長者", "housing", "homeless", "transit",
+                  "residents"],
+    },
+    "運動": {
+        "棒球": ["棒球", "中職", "職棒", "大聯盟", "MLB", "投手", "打者", "全壘打", "少棒",
+               "經典賽", "baseball", "pitcher", "Yankees", "Dodgers"],
+        "籃球": ["籃球", "NBA", "PLG", "TPBL", "灌籃", "basketball", "Lakers", "Celtics"],
+        "足球": ["足球", "世足", "世界盃", "英超", "西甲", "歐冠", "soccer", "Premier League",
+               "Champions League", "FIFA"],
+        "其他賽事": ["奧運", "亞運", "網球", "高爾夫", "羽球", "桌球", "田徑", "馬拉松", "射箭",
+                 "選手", "金牌", "銀牌", "銅牌", "賽事", "聯賽", "球隊", "球員", "Olympics",
+                 "tennis", "golf", "F1", "Grand Prix", "NFL", "NHL", "athlete", "athletes",
+                 "tournament", "rugby", "cricket", "boxing", "UFC"],
+    },
+    "娛樂與文化": {
+        "影視": ["電影", "影展", "金馬", "金鐘", "奧斯卡", "票房", "影集", "日劇", "韓劇", "導演",
+               "演員", "主演", "Netflix", "迪士尼", "film", "films", "movie", "movies",
+               "box office", "Oscars", "Emmy", "actor", "actress", "Hollywood", "HBO", "TV"],
+        "音樂與明星": ["歌手", "演唱會", "專輯", "樂團", "偶像", "藝人", "金曲", "singer",
+                  "concert", "concerts", "album", "band", "Grammy", "celebrity", "K-pop"],
+        "藝文": ["藝術", "展覽", "美術館", "博物館", "文化部", "古蹟", "文學", "小說", "作家",
+               "新書", "出版", "戲劇", "舞蹈", "art", "museum", "exhibition", "novel",
+               "author", "books", "theatre", "theater", "gallery", "heritage"],
+        "遊戲與動漫": ["電玩", "遊戲", "動畫", "漫畫", "動漫", "Nintendo", "PlayStation", "Xbox",
+                  "anime", "video game", "gaming"],
     },
 }
 
