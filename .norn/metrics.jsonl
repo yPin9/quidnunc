@@ -123,3 +123,13 @@
 {"at": "2026-12-06T21:58:53+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.8", "status": "pass"}
 {"at": "2026-12-06T21:58:53+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-5bo.8", "status": "pass"}
 {"at": "2026-12-06T21:58:53+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.8", "status": "pass"}
+{"at": "2026-12-06T23:48:20+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.9", "status": "pass"}
+{"at": "2026-12-06T23:48:20+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.9", "status": "pass"}
+{"at": "2026-12-06T23:51:00+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-5bo.9", "status": "fail"}
+{"at": "2026-12-06T23:59:37+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.9", "status": "pass"}
+{"at": "2026-12-06T23:59:37+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-5bo.9", "status": "fail"}
+{"at": "2026-12-06T23:59:37+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.9", "status": "pass"}
+{"at": "2026-12-06T23:59:37+08:00", "kind": "pause", "source": "cp:real-data-path", "task": "survey_all_things-5bo.9"}
+{"at": "2026-12-07T00:01:52+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.9", "status": "pass"}
+{"at": "2026-12-07T00:01:52+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-5bo.9", "status": "pass"}
+{"at": "2026-12-07T00:01:52+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.9", "status": "pass"}
