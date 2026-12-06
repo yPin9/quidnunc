@@ -27,7 +27,7 @@ def test_aggregator_uses_real_publisher_and_strips_suffix():
     assert not r["title"].endswith(f" - {r['source']}")
 
 
-def test_future_time_clamped_and_missing_time_uses_fetch_time():
+def test_future_time_clamped_and_undated_dropped():
     xml = b"""<rss><channel>
     <item><title>A</title><link>http://a</link>
       <pubDate>Mon, 01 Jan 2099 00:00:00 GMT</pubDate></item>
@@ -35,8 +35,8 @@ def test_future_time_clamped_and_missing_time_uses_fetch_time():
     <item><title></title><link>http://c</link></item>
     </channel></rss>"""
     rows = fetch.parse_feed(xml, BBC, AT)
-    assert [r["url"] for r in rows] == ["http://a", "http://b"]
-    assert all(r["published_at"] == AT for r in rows)
+    assert [r["url"] for r in rows] == ["http://a"]  # B 沒有日期、C 沒有標題，都丟棄
+    assert rows[0]["published_at"] == AT
 
 
 def test_clean_text_truncates():

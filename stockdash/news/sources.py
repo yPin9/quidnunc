@@ -2,7 +2,8 @@
 
 每個來源：名稱、網址、語言、預設大類（分類規則判斷不出來時的提示）。
 2026-12-06 逐一實測可用；不可用而移除的：NHK World(404)、Yahoo Finance(404)、
-BleepingComputer(403)、Focus Taiwan(404)、數位時代(404)、風傳媒(404)、上報(0 則)、聯合要聞(回傳內容解析不到文章)。
+BleepingComputer(403)、Focus Taiwan(404)、數位時代(404)、風傳媒(404)、上報(0 則)、
+聯合要聞(回傳內容解析不到文章)。
 """
 
 from dataclasses import dataclass

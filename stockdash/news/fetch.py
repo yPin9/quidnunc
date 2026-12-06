@@ -28,14 +28,15 @@ def clean_text(s: str | None, limit: int | None = None) -> str:
     return s
 
 
-def _entry_time(e, fallback: str) -> str:
+def _entry_time(e) -> str | None:
+    """沒有日期或日期無法解析時回傳 None（這類文章會被丟棄，避免舊文被當成新聞）。"""
     t = e.get("published_parsed") or e.get("updated_parsed")
     if not t:
-        return fallback
+        return None
     try:
         return datetime.fromtimestamp(calendar.timegm(t), UTC).isoformat(timespec="seconds")
     except (OverflowError, ValueError):
-        return fallback
+        return None
 
 
 def parse_feed(content: bytes, feed: Feed, fetched_at: str) -> list[dict]:
@@ -54,7 +55,9 @@ def parse_feed(content: bytes, feed: Feed, fetched_at: str) -> list[dict]:
             suffix = f" - {source}"
             if title.endswith(suffix):
                 title = title[: -len(suffix)].strip()
-        published = _entry_time(e, fetched_at)
+        published = _entry_time(e)
+        if published is None:
+            continue
         if published > fetched_at:  # 未來時間（時區錯誤）一律以抓取時間為準
             published = fetched_at
         rows.append(

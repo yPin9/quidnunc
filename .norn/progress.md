@@ -2,22 +2,19 @@
 
 > 每次工作結束前更新。寫給「下一個完全不記得前情的 agent」看。
 
-## 目前狀態
-V1 產業選股表已完成開發（rcp.1–rcp.6），等使用者實際使用後做 final-confirm（rcp.6 任務層的人工確認）。
+## 目前狀態（2026-12-06）
+方向調整：從看盤儀表板轉為「全向新聞」平台（目標 survey_all_things-5bo，摘要 .norn/ideas/newsdash.md）。
+產業選股表（目標 rcp）已完成，rcp.6 只剩使用者 final-confirm，之後會成為新聞平台財經區的分頁。
 
-## 最近完成（2026-11-22）
-- rcp.1 台股上市櫃清單＋產業別（1986 檔，排除存託憑證 91）
-- rcp.2 S&P 500＋GICS（503 檔，Sector 轉中文）
-- rcp.3 還原股價漲幅（yfinance auto_adjust=True，基期取 N 月前當天或之前最近交易日）
-- rcp.4 `uv run python -m stockdash.update`（約 2 分鐘，2489 檔）
-- rcp.5 FastAPI `/api/industries`、`/api/stocks`
-- rcp.6 前端 `stockdash/static/index.html`（深色/淺色、漲紅跌綠、排序、搜尋、資料過期標記），首頁 1.5 秒載入
+## 最近完成
+- V1 產業選股表 rcp.1–rcp.6（見 git log）
+- 5bo.1 程式完成並通過指令檢查：stockdash/news/{sources,fetch,store}.py、tools/check_news.py。46 個 RSS 來源可用，實測 1525 則、24h 內 41 個來源、7 大類都有。
 
 ## 進行中 / 卡住的地方
-- rcp.6：指令檢查與 real-data-path AI 審查都已通過，審查提的兩個小問題已修正；只剩使用者 final-confirm。
-- 等使用者 final-confirm：抽 3 檔台股、2 檔美股，把 1 年漲幅和 Yahoo 比對（誤差 < 1 個百分點）。
+- 5bo.1：等 real-data-path AI 審查（norn-reviewer 背景執行中）。
+- 5bo.3 準備：已用真實標題做好 84 則標註評估集，暫存在 scratchpad 的 classify_eval.tsv；開始 5bo.3 時先 commit 到 tests/fixtures/classify_eval.tsv，再寫分類規則。標註規則：labels 為可接受的大類集合，「兩岸」含台灣國內政治。
+- rcp.6：等使用者 final-confirm。
 
 ## 下一步
-- V2：自選股＋即時報價（Fugle 台股、Alpaca 美股，需要使用者申請 API key，key 放 .env）＋ K 線（lightweight-charts）
-- V3：產業新聞（Finnhub 美股、Google News RSS 台股）
-- 可考慮：每天收盤後自動執行 update（Windows 工作排程器）
+- 依序：5bo.2 HN API → 5bo.3 關鍵字分類（先 commit 評估集）→ 5bo.4 合併與排名 → 5bo.5 一鍵更新（news-sanity）→ 5bo.6 API → 5bo.7 前端（news-sanity + final-confirm）。
+- 使用者偏好：計畫確認後批次做完再一起回報。
