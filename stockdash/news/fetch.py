@@ -3,8 +3,11 @@
 import calendar
 import html
 import re
+import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
 import feedparser
 import requests
@@ -13,6 +16,7 @@ from stockdash.news.sources import FEEDS, Feed
 
 UA = {"User-Agent": "Mozilla/5.0 (personal news reader; stockdash)"}
 DESC_MAX = 280
+SAME_HOST_GAP = 2.0  # 秒
 _TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"\s+")
 
@@ -94,9 +98,23 @@ def fetch_all(feeds: list[Feed] = FEEDS, workers: int = 12):
         except Exception as e:  # noqa: BLE001
             return [], (f.name, 0, 0, f"{type(e).__name__}: {e}"[:300], now_iso())
 
+    # 同一個網站的來源依序抓、間隔 1 秒（同時打 Google News 6 次會被回 429）；不同網站並行
+    by_host: dict[str, list[Feed]] = defaultdict(list)
+    for f in feeds:
+        by_host[urlparse(f.url).hostname or ""].append(f)
+
+    def host_group(group: list[Feed]):
+        out = []
+        for i, f in enumerate(group):
+            if i:
+                time.sleep(SAME_HOST_GAP)
+            out.append(one(f))
+        return out
+
     articles, log = [], []
     with ThreadPoolExecutor(workers) as ex:
-        for rows, entry in ex.map(one, feeds):
-            articles.extend(rows)
-            log.append(entry)
+        for results in ex.map(host_group, by_host.values()):
+            for rows, entry in results:
+                articles.extend(rows)
+                log.append(entry)
     return articles, log

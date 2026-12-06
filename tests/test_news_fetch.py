@@ -70,3 +70,37 @@ def test_feed_list_is_large_enough_and_unique():
     assert len(FEEDS) >= 30
     assert len({f.name for f in FEEDS}) == len(FEEDS)
     assert len({f.url for f in FEEDS}) == len(FEEDS)
+
+
+def test_fetch_all_same_host_sequential(monkeypatch):
+    """同一網站的來源不並行（避免 429），不同網站照常並行；失敗只記錄。"""
+    import threading
+
+    from stockdash.news import fetch
+    from stockdash.news.sources import Feed
+
+    monkeypatch.setattr(fetch, "SAME_HOST_GAP", 0)
+    active: dict[str, int] = {}
+    peak: dict[str, int] = {}
+    lock = threading.Lock()
+
+    def fake(f, timeout=20):
+        import time
+        host = f.url.split("/")[2]
+        with lock:
+            active[host] = active.get(host, 0) + 1
+            peak[host] = max(peak.get(host, 0), active[host])
+        time.sleep(0.02)
+        with lock:
+            active[host] -= 1
+        if f.name == "bad":
+            raise ValueError("x")
+        return [{"url": f.url}]
+
+    monkeypatch.setattr(fetch, "fetch_feed", fake)
+    feeds = [Feed(f"g{i}", f"https://news.google.com/q{i}", "zh", "國際") for i in range(4)]
+    feeds += [Feed("a", "https://a.example/rss", "en", "國際"),
+              Feed("bad", "https://b.example/rss", "en", "國際")]
+    arts, log = fetch.fetch_all(feeds, workers=8)
+    assert peak["news.google.com"] == 1
+    assert len(arts) == 5 and [e[1] for e in log if e[0] == "bad"] == [0]
