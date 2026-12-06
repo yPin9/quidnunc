@@ -46,3 +46,10 @@
 {"at": "2026-12-06T14:41:23+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.1", "status": "pass"}
 {"at": "2026-12-06T14:41:23+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-5bo.1", "status": "pass"}
 {"at": "2026-12-06T14:41:23+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.1", "status": "pass"}
+{"at": "2026-12-06T14:43:06+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.2", "status": "pass"}
+{"at": "2026-12-06T14:43:06+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.2", "status": "pass"}
+{"at": "2026-12-06T14:43:54+08:00", "kind": "check", "source": "cp:tests-pass", "task": "survey_all_things-5bo.2", "status": "pass"}
+{"at": "2026-12-06T14:43:54+08:00", "kind": "check", "source": "cp:real-data-path", "task": "survey_all_things-5bo.2", "status": "pass"}
+{"at": "2026-12-06T14:43:54+08:00", "kind": "check", "source": "verify:type:dev", "task": "survey_all_things-5bo.2", "status": "pass"}
+{"at": "2026-12-06T14:44:26+08:00", "kind": "edit_fail", "source": "cp:lint", "file": "stockdash/news/classify.py"}
+{"at": "2026-12-06T14:44:33+08:00", "kind": "edit_fail", "source": "cp:lint", "file": "tools/eval_classify.py"}

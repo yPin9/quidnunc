@@ -1,0 +1,181 @@
+"""關鍵字分類：7 大類 › 主題。不使用 AI。
+
+規則：
+- 中文關鍵字以子字串比對；英文關鍵字比對前後不是英文字母（避免 AI 命中 said）。
+  全大寫縮寫（AI、EV、PLA…）區分大小寫，其餘不分。
+- 每個大類的分數 = 標題命中的不同關鍵字數 ×2 + 描述命中數 ×1 + 來源預設大類 1 分
+  （地名類主題的命中只算 0.5，見 GEO_TOPICS）。
+- 分數最高的是主要大類（同分時來源預設大類優先）；其他有關鍵字命中、
+  分數達最高分一半的大類也列入，最多 3 個。
+- 完全沒有關鍵字命中時，用來源預設大類；沒有預設大類則為「其他」。
+"""
+
+import re
+from functools import lru_cache
+
+TAXONOMY: dict[str, dict[str, list[str]]] = {
+    "財經": {
+        "台股": ["台股", "加權指數", "上市櫃", "營收", "法說", "除息", "證交所", "櫃買", "外資",
+               "投信", "漲停", "跌停", "台指"],
+        "美股": ["美股", "道瓊", "那斯達克", "標普", "S&P 500", "Nasdaq", "Dow Jones",
+               "Wall Street", "stocks", "shares", "earnings", "IPO"],
+        "總經與央行": ["央行", "升息", "降息", "利率", "通膨", "CPI", "GDP", "聯準會", "Fed",
+                  "關稅", "匯率", "新台幣", "出口", "inflation", "interest rate", "central bank",
+                  "recession", "tariff", "tariffs", "economy", "economic", "unemployment",
+                  "jobs report"],
+        "半導體產業": ["台積電", "半導體", "晶圓", "TSMC", "semiconductor", "chipmaker"],
+        "加密貨幣": ["比特幣", "以太幣", "加密貨幣", "虛擬貨幣", "Bitcoin", "crypto",
+                 "cryptocurrency", "Ethereum", "stablecoin"],
+        "企業與市場": ["收購", "併購", "財報", "獲利", "股價", "投資人", "房市", "房價", "稅",
+                  "概念股", "裁員", "買進", "merger", "acquisition", "revenue", "profit",
+                  "investors", "layoffs", "valuation", "shareholders"],
+    },
+    "科技": {
+        "AI": ["AI", "人工智慧", "OpenAI", "ChatGPT", "LLM", "生成式", "Anthropic", "Claude",
+               "Gemini", "大型語言模型", "machine learning", "AI agent", "算力", "agents"],
+        "軟體與開源": ["軟體", "開源", "Linux", "Windows", "微軟", "Microsoft", "Google", "Apple",
+                  "蘋果", "software", "open source", "GitHub", "programming", "developer",
+                  "developers", "雲端", "cloud", "AWS", "資料中心", "data center", "Rust",
+                  "Python", "app", "apps", "virtualization", "Intune"],
+        "資安": ["資安", "駭客", "漏洞", "勒索", "惡意程式", "hacker", "hackers", "hack",
+               "vulnerability", "ransomware", "malware", "breach", "cybersecurity", "exploit",
+               "OpenSSH", "phishing"],
+        "消費電子與網路": ["iPhone", "手機", "smartphone", "筆電", "laptop", "gadget", "TikTok",
+                    "social media", "社群", "algorithm", "Meta", "YouTube"],
+        "晶片與硬體": ["晶片", "chip", "chips", "CPU", "GPU", "半導體", "semiconductor", "伺服器",
+                  "server", "servers", "輝達", "Nvidia", "Intel", "AMD", "散熱"],
+    },
+    "國防": {
+        "台海與共軍": ["共軍", "解放軍", "軍機", "擾台", "國軍", "台海", "PLA", "軍演", "共機"],
+        "軍售與採購": ["軍售", "arms sale", "軍購", "F-16", "海馬士", "HIMARS", "Patriot", "愛國者",
+                  "procurement"],
+        "武器與無人機": ["無人機", "drone", "drones", "飛彈", "missile", "missiles", "潛艦",
+                   "submarine", "stealth", "匿蹤", "戰機", "fighter jet", "hypersonic", "武器",
+                   "weapon", "weapons", "攔截", "天基武器"],
+        "俄烏戰爭": ["烏克蘭", "俄羅斯", "俄軍", "烏軍", "Ukraine", "Ukrainian", "Russia",
+                 "Russian", "Kremlin", "普丁", "普廷", "Putin", "Zelensky", "澤倫斯基"],
+        "國防政策": ["國防", "國防部", "國防預算", "defense", "defence", "military", "Pentagon",
+                 "五角大廈", "Navy", "Army", "Air Force", "海軍", "陸軍", "空軍", "NATO", "北約",
+                 "兵役", "軍事", "troops", "戰爭部", "veterans", "美軍", "deterrence"],
+    },
+    "國際": {
+        "美國": ["川普", "Trump", "白宮", "White House", "Congress", "國會", "民主黨", "共和黨",
+               "Senate", "參議院", "期中選舉", "美國", "Washington"],
+        "中國": ["中國", "北京", "習近平", "China", "Chinese", "Beijing", "Xi Jinping", "陸"],
+        "歐洲": ["歐盟", "EU", "英國", "法國", "德國", "Europe", "European", "UK", "Britain",
+               "British", "France", "French", "Germany", "German"],
+        "日韓": ["日本", "南韓", "韓國", "北韓", "Japan", "Japanese", "South Korea", "North Korea",
+               "首相", "Tokyo", "Seoul"],
+        "中東": ["以色列", "加薩", "伊朗", "Israel", "Israeli", "Gaza", "Iran", "Iranian", "Syria",
+               "敘利亞", "黎巴嫩", "Lebanon", "Saudi", "Hezbollah", "Houthi", "中東"],
+        "其他地區": ["委內瑞拉", "Venezuela", "Venezuelan", "印尼", "Indonesia", "India", "印度",
+                 "Africa", "African", "非洲", "巴西", "Brazil", "Mexico", "墨西哥", "Senegal",
+                 "Papua"],
+        "外交與國際組織": ["聯合國", "UN", "United Nations", "外交", "峰會", "summit", "制裁",
+                     "sanctions", "外長", "diplomat", "大使", "談判"],
+    },
+    "兩岸": {
+        "兩岸關係": ["兩岸", "陸委會", "統戰", "中共", "海基會", "cross-strait", "對岸", "陸方"],
+        "台灣政治": ["立法院", "立院", "行政院", "賴總統", "賴清德", "卓榮泰", "卓揆", "國民黨",
+                 "民進黨", "民眾黨", "總統府", "罷免", "縣市長", "議員", "副署", "Legislative Yuan",
+                 "KMT", "DPP", "Taiwanese", "Taiwan", "Taipei", "競總", "普發"],
+        "台灣社會": ["台灣", "臺灣", "國人", "內政部"],
+    },
+    "能源與氣候": {
+        "油價與燃料": ["油價", "原油", "石油", "中油", "OPEC", "oil", "crude", "Brent", "gasoline",
+                  "汽油", "柴油", "天然氣", "LNG", "natural gas", "oil field", "能源"],
+        "電力與核能": ["電力", "電價", "核能", "核電", "台電", "停電", "電網", "power grid",
+                  "nuclear power", "electricity", "reactor", "grid"],
+        "綠能與電動車": ["綠能", "太陽能", "風電", "儲能", "電動車", "充電", "EV", "EVs",
+                   "electric vehicle", "solar", "wind power", "battery", "renewable", "charging",
+                   "kWh", "e-bikes", "Tesla", "特斯拉", "Cybertruck"],
+        "氣候與天氣": ["氣候", "暖化", "淨零", "碳排", "排放", "climate", "carbon", "emissions",
+                  "warming", "flood", "flooding", "洪水", "熱浪", "heatwave", "°C", "氣溫",
+                  "颱風", "乾旱", "drought", "record high"],
+    },
+    "科學與太空": {
+        "太空": ["太空", "衛星", "火箭", "登月", "月球", "火星", "NASA", "SpaceX", "星艦",
+               "Starship", "rocket", "satellite", "satellites", "launch", "moon", "lunar",
+               "Mars", "orbit", "astronaut", "太空人", "銀河", "galaxy", "exoplanet", "telescope",
+               "望遠鏡", "APOD", "space", "天文"],
+        "醫療與健康": ["癌", "疫苗", "新藥", "醫療", "醫學", "臨床", "WHO", "cancer", "vaccine",
+                  "FDA", "clinical", "disease", "病毒", "virus", "健康", "致癌", "關節炎",
+                  "hospital"],
+        "科學研究": ["科學家", "研究團隊", "物理", "化學", "生物", "基因", "演化", "scientists",
+                 "researchers", "physics", "quantum", "量子", "biology", "gene", "DNA", "fossil",
+                 "化石", "species", "wildlife", "chemistry"],
+    },
+}
+
+OTHER = "其他"
+# 地名類主題幾乎出現在各種新聞（例如「中國車廠」「EU 法規」），命中權重減半，
+# 避免把財經、科技、能源新聞都拉進國際。
+GEO_TOPICS = {("國際", "美國"), ("國際", "中國"), ("國際", "歐洲"), ("國際", "日韓"),
+              ("國際", "其他地區"), ("兩岸", "台灣社會")}
+MAX_CATS = 3
+
+
+def _pattern(kw: str) -> re.Pattern:
+    if re.search(r"[A-Za-z]", kw):
+        flags = 0 if (kw.isupper() and len(kw) <= 5) else re.IGNORECASE
+        return re.compile(rf"(?<![A-Za-z]){re.escape(kw)}(?![A-Za-z])", flags)
+    return re.compile(re.escape(kw))
+
+
+@lru_cache(maxsize=1)
+def _compiled():
+    return {
+        cat: {topic: [(kw, _pattern(kw)) for kw in kws] for topic, kws in topics.items()}
+        for cat, topics in TAXONOMY.items()
+    }
+
+
+def _hits(text: str) -> dict[str, dict[str, set[str]]]:
+    out: dict[str, dict[str, set[str]]] = {}
+    if not text:
+        return out
+    for cat, topics in _compiled().items():
+        for topic, pats in topics.items():
+            found = {kw for kw, p in pats if p.search(text)}
+            if found:
+                out.setdefault(cat, {})[topic] = found
+    return out
+
+
+def classify(title: str, description: str | None = None, hint: str | None = None,
+             source: str | None = None) -> tuple[list[str], list[str]]:
+    """回傳 (大類清單，主要大類在前；主題清單，格式「大類›主題」)。"""
+    th, dh = _hits(title), _hits(description or "")
+    scores: dict[str, float] = {}
+    def weighted(hits: dict[str, dict[str, set[str]]], cat: str) -> float:
+        seen: set[str] = set()
+        total = 0.0
+        for topic, kws in hits.get(cat, {}).items():
+            new = kws - seen
+            seen |= kws
+            total += len(new) * (0.5 if (cat, topic) in GEO_TOPICS else 1.0)
+        return total
+
+    for cat in TAXONOMY:
+        s = 2 * weighted(th, cat) + weighted(dh, cat)
+        if s:
+            scores[cat] = s
+    keyword_cats = set(scores)
+    if hint in TAXONOMY:
+        scores[hint] = scores.get(hint, 0) + 1
+    if not keyword_cats:
+        cats = [hint] if hint in TAXONOMY else [OTHER]
+    else:
+        ranked = sorted(scores, key=lambda c: (-scores[c], c != hint))
+        top = scores[ranked[0]]
+        cats = [ranked[0]] + [
+            c for c in ranked[1:] if c in keyword_cats and scores[c] >= top / 2
+        ]
+        cats = cats[:MAX_CATS]
+    topics = []
+    for cat in cats:
+        for topic in {**dh.get(cat, {}), **th.get(cat, {})}:
+            topics.append(f"{cat}›{topic}")
+    if source == "Hacker News" and "科技" in cats:
+        topics.append("科技›Hacker News")
+    return cats, topics
