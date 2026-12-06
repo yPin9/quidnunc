@@ -61,7 +61,7 @@
   .crumb { color: var(--muted); font-size: 13px; margin: 2px 0 10px; display: flex; gap: 8px;
     justify-content: space-between; flex-wrap: wrap; }
   ol.list { list-style: none; margin: 0; padding: 0; }
-  ol.list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 7px 0;
+  ol.list li { scroll-margin-top: 64px; display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 7px 0;
     border-bottom: 1px solid var(--line); }
   .rank { color: var(--faint); text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
   .title { color: var(--link); text-decoration: none; font-size: 15px; }
@@ -80,6 +80,25 @@
   .sources div { padding: 3px 0; display: flex; gap: 8px; }
   .sources .who { color: var(--muted); flex: 0 0 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sources a { text-decoration: none; } .sources a:hover { text-decoration: underline; }
+  .reader { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .reader.open { grid-template-rows: 1fr; }
+  .reader > div { overflow: hidden; }
+  .reader .box { margin: 8px 0 4px; padding: 14px 18px; background: var(--panel);
+    border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; }
+  .reader .rmeta { color: var(--muted); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap;
+    align-items: center; margin-bottom: 8px; }
+  .reader .rmeta a { color: var(--muted); }
+  .reader .body { font-size: 16px; line-height: 1.85; max-width: 72ch; }
+  .reader .body p { margin: 0 0 .9em; }
+  .reader .note { color: var(--muted); font-size: 13px; padding: 6px 0; }
+  .reader .others { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; }
+  .reader .others button { background: none; border: 0; color: var(--text); cursor: pointer; font: inherit;
+    text-align: left; padding: 3px 0; display: flex; gap: 8px; width: 100%; }
+  .reader .others button:hover span:last-child { text-decoration: underline; }
+  .reader .others button.cur { color: var(--accent); }
+  .reader .others .who { color: var(--muted); flex: 0 0 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reader .close { margin-top: 6px; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; padding: 0; }
+  .title.read { color: var(--visited); }
   .more { margin: 14px 0 0 34px; }
   .more button { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; padding: 0; }
   .empty, .err { color: var(--muted); padding: 30px 0; text-align: center; }
@@ -170,10 +189,11 @@ function crumb() {
 function row(e, i) {
   const topic = (e.topics || "").split("|").find((t) => t.startsWith(e.category + "›"));
   const hn = e.hn_points ? `<span>▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
-  return `<li data-id="${e.id}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
+  const read = readSet().has(e.url) ? " read" : "";
+  return `<li data-id="${e.id}" data-n="${e.n_articles}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
     <span class="rank">${i}.</span>
     <div>
-      <a class="title" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+      <a class="title${read}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
       <div class="meta">
         <span class="chip" data-cat="${esc(e.category)}">${esc(topic ? topic.replace("›", " › ") : e.category)}</span>
         <span class="src" title="${esc((e.outlets || "").split("|").join("、"))}"><b>${e.n_sources}</b> 家媒體</span>
@@ -250,11 +270,75 @@ let qTimer;
 $("q").addEventListener("input", (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => go({ q: e.target.value.trim(), view: "" }), 300); });
 $("more").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { S.page += 1; loadList(true); } });
 
+
+// ── 頁內閱讀 ──────────────────────────────────────────
+const READ_KEY = "news.read";
+function readSet() { try { return new Set(JSON.parse(localStorage.getItem(READ_KEY) || "[]")); } catch (e) { return new Set(); } }
+function markRead(url) {
+  const s = readSet(); s.add(url);
+  try { localStorage.setItem(READ_KEY, JSON.stringify([...s].slice(-2000))); } catch (e) {}
+}
+
+async function showArticle(box, url) {
+  const body = box.querySelector(".content");
+  body.innerHTML = '<div class="note">載入原文中…</div>';
+  box.querySelectorAll(".others button").forEach((b) => b.classList.toggle("cur", b.dataset.url === url));
+  try {
+    const a = await api(`/api/article?${new URLSearchParams({ url })}`);
+    const orig = esc(safeUrl(a.final_url || a.url));
+    const meta = `<div class="rmeta"><b>${esc(a.source)}</b><span>${ago(a.published_at)}</span>
+      <a href="${orig}" target="_blank" rel="noopener noreferrer">開啟原文 ↗</a></div>`;
+    if (a.ok) {
+      body.innerHTML = meta + `<div class="body">${a.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`;
+    } else {
+      body.innerHTML = meta + `<div class="note">無法顯示完整內文：${esc(a.error)}</div>` +
+        (a.description ? `<div class="body"><p>${esc(a.description)}</p></div>` : "");
+    }
+  } catch (e) {
+    body.innerHTML = `<div class="note">載入失敗：${esc(e.message)}</div>`;
+  }
+}
+
+async function toggleReader(li) {
+  const open = li.querySelector(".reader");
+  if (open) {
+    open.classList.remove("open");
+    setTimeout(() => open.remove(), 300);
+    return;
+  }
+  document.querySelectorAll("#list .reader").forEach((r) => r.remove());  // 一次只開一則
+  const url = li.dataset.url;
+  const wrap = document.createElement("div");
+  wrap.className = "reader";
+  wrap.innerHTML = '<div><div class="box"><div class="content"></div><div class="others-slot"></div>' +
+    '<button class="close" data-act="close">▲ 收合</button></div></div>';
+  li.lastElementChild.appendChild(wrap);
+  requestAnimationFrame(() => wrap.classList.add("open"));
+  li.querySelector(".title").classList.add("read");
+  markRead(url);
+  const box = wrap.querySelector(".box");
+  if (li.dataset.id && Number(li.dataset.n) > 1) {
+    api(`/api/news/${li.dataset.id}`).then((d) => {
+      box.querySelector(".others-slot").innerHTML = `<div class="others"><div class="note">其他媒體的報導（${d.articles.length} 篇）</div>` +
+        d.articles.map((a) => `<button data-url="${esc(a.url)}" data-act="other"><span class="who">${esc(a.source)}</span><span>${esc(a.title)}</span></button>`).join("") + "</div>";
+      box.querySelectorAll(".others button").forEach((b) => b.classList.toggle("cur", b.dataset.url === url));
+    }).catch(() => {});
+  }
+  await showArticle(box, url);
+  li.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 $("list").addEventListener("click", async (e) => {
+  const title = e.target.closest(".title");
+  if (title && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) {
+    e.preventDefault(); toggleReader(title.closest("li")); return;
+  }
   const chip = e.target.closest(".chip");
   if (chip) { go({ category: chip.dataset.cat, topic: "", view: "" }); return; }
   const btn = e.target.closest("[data-act]"); if (!btn) return;
   const li = btn.closest("li"); const act = btn.dataset.act;
+  if (act === "close") { toggleReader(li); return; }
+  if (act === "other") { showArticle(btn.closest(".box"), btn.dataset.url); return; }
   try {
     if (act === "expand") {
       const box = li.querySelector(".sources");

@@ -33,6 +33,21 @@ def main() -> int:
         top = pg.locator("#list li .title").first.inner_text()
         pg.screenshot(path=OUT / "news_hot.png")
 
+        # 頁內閱讀：點標題在列表內展開原文，不開新分頁
+        pages_before = len(b.contexts[0].pages)
+        t1 = time.perf_counter()
+        pg.locator("#list li .title").first.click()
+        pg.wait_for_selector("#list .reader.open .body p, #list .reader.open .note:not(:empty)")
+        pg.wait_for_function("!document.querySelector('#list .reader .content')"
+                             ".textContent.includes('載入原文中')")
+        read_s = time.perf_counter() - t1
+        n_para = pg.locator("#list .reader .body p").count()
+        new_tab = len(b.contexts[0].pages) != pages_before
+        pg.wait_for_timeout(400)
+        pg.screenshot(path=OUT / "news_reader.png")
+        pg.click("#list .reader [data-act=close]")
+        pg.wait_for_selector("#list .reader", state="detached")
+
         # 點「國防」大類，再展開第一個多篇事件
         pg.click("#cats a[data-cat='國防']")
         pg.wait_for_function("document.querySelector('#crumb').textContent.includes('國防')")
@@ -80,11 +95,13 @@ def main() -> int:
         b.close()
 
     print(f"新聞首頁載入（到列表出現）：{load:.2f} 秒；熱門第一頁 {n_hot} 則；第一名：{top}")
+    print(f"頁內閱讀：{read_s:.2f} 秒展開、{n_para} 段內文、開新分頁：{'是' if new_tab else '否'}")
     print(f"國防分類 chip：{chips[:5]}；展開來源 {expanded} 篇")
     print(f"稍後閱讀加入/顯示：{'正常' if saved_ok else '失敗'}；搜尋「川普」{n_q} 則")
     print(f"手機寬度水平捲動：{'有' if overflow else '無'}；JS 錯誤：{errors or '無'}")
     print(f"截圖：{OUT.resolve()}")
-    ok = load < 3 and not errors and not overflow and saved_ok and n_hot > 0 and cat_ok
+    ok = (not new_tab and n_para > 0 and load < 3 and not errors and not overflow
+          and saved_ok and n_hot > 0 and cat_ok)
     return 0 if ok else 1
 
 

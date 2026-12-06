@@ -88,3 +88,12 @@ def test_save_and_flags(client):
 def test_save_rejects_bad_url(client):
     r = client.post("/api/saved", json={"url": "javascript:alert(1)", "kind": "star"})
     assert r.status_code == 422
+
+
+def test_article_reader_endpoint(client, monkeypatch):
+    from stockdash.news import reader
+
+    monkeypatch.setattr(reader, "extract", lambda u: (u, "第一段內容\n\n第二段內容"))
+    r = client.get("/api/article", params={"url": "http://a0"}).json()
+    assert r["ok"] and r["paragraphs"] == ["第一段內容", "第二段內容"] and r["title"] == "軍售新聞"
+    assert client.get("/api/article", params={"url": "http://evil"}).status_code == 404

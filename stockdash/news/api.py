@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from stockdash import db
-from stockdash.news import CATEGORIES, store
+from stockdash.news import CATEGORIES, reader, store
 
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
@@ -124,6 +124,20 @@ def event(event_id: int):
             "exists(select 1 from saved s where s.url=a.url and s.kind='later') later "
             "from articles a where a.event_id=? order by a.published_at", (event_id,))]
     return {**dict(ev), "articles": arts}
+
+
+@router.get("/article")
+def article(url: str, refresh: bool = False):
+    """頁內閱讀：回傳原文內文（擷取失敗時 ok=false 並附原因與 RSS 摘要）。"""
+    with closing(_con()) as con:
+        rec = reader.get(con, url, refresh)
+        if rec is None:
+            raise HTTPException(404, "只能閱讀資料庫裡的文章")
+        meta = con.execute("select title, source, published_at, description from articles "
+                           "where url=?", (url,)).fetchone()
+    paras = [p.strip() for p in (rec["text"] or "").splitlines() if p.strip()]
+    return {**dict(meta), "url": url, "final_url": rec["final_url"], "ok": bool(rec["ok"]),
+            "paragraphs": paras, "error": rec["error"], "fetched_at": rec["fetched_at"]}
 
 
 class SaveIn(BaseModel):
