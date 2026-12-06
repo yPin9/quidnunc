@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全向新聞</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161920; --line: #242934; --text: #e6e8ec; --muted: #8b93a3;
+    --faint: #5c6473; --accent: #ff8a3d; --link: #e6e8ec; --visited: #9aa3b5; --hover: #1b1f27;
+    --chip: #1e232d;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f6f6ef; --panel: #fff; --line: #e4e4dc; --text: #1b1b1b; --muted: #6b6b66;
+      --faint: #9a9a92; --accent: #e8620c; --link: #111; --visited: #6b6b88; --hover: #efefe6;
+      --chip: #ececE3;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f6ef; --panel: #fff; --line: #e4e4dc; --text: #1b1b1b; --muted: #6b6b66;
+    --faint: #9a9a92; --accent: #e8620c; --link: #111; --visited: #6b6b88; --hover: #efefe6;
+    --chip: #ececE3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  a { color: inherit; }
+  header {
+    position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 2px solid var(--accent);
+    display: flex; align-items: center; gap: 14px; padding: 10px 16px; flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 16px; text-decoration: none; letter-spacing: .5px; }
+  .brand b { color: var(--accent); }
+  nav.tabs { display: flex; gap: 4px; }
+  nav.tabs a {
+    text-decoration: none; color: var(--muted); padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  }
+  nav.tabs a.on { color: var(--text); background: var(--chip); font-weight: 600; }
+  #q {
+    flex: 1; min-width: 140px; max-width: 320px; margin-left: auto;
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 10px; font: inherit;
+  }
+  #theme { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px;
+    padding: 4px 9px; cursor: pointer; font: inherit; }
+  .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px;
+    max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+  aside { position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 70px); overflow: auto; }
+  aside h3 { font-size: 12px; color: var(--faint); font-weight: 500; margin: 14px 0 6px; letter-spacing: 1px; }
+  aside a {
+    display: flex; justify-content: space-between; text-decoration: none; padding: 4px 8px;
+    border-radius: 6px; color: var(--muted); cursor: pointer;
+  }
+  aside a:hover { background: var(--hover); color: var(--text); }
+  aside a.on { background: var(--chip); color: var(--text); font-weight: 600; }
+  aside a .n { color: var(--faint); font-variant-numeric: tabular-nums; font-weight: 400; }
+  aside .topics a { padding-left: 20px; font-size: 13px; }
+  .crumb { color: var(--muted); font-size: 13px; margin: 2px 0 10px; display: flex; gap: 8px;
+    justify-content: space-between; flex-wrap: wrap; }
+  ol.list { list-style: none; margin: 0; padding: 0; }
+  ol.list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); padding: 7px 0;
+    border-bottom: 1px solid var(--line); }
+  .rank { color: var(--faint); text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
+  .title { color: var(--link); text-decoration: none; font-size: 15px; }
+  .title:visited { color: var(--visited); }
+  .title:hover { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 10px;
+    align-items: center; }
+  .chip { background: var(--chip); border-radius: 4px; padding: 0 6px; cursor: pointer; }
+  .src b { color: var(--accent); font-weight: 600; }
+  .act { cursor: pointer; user-select: none; color: var(--muted); background: none; border: 0;
+    font: inherit; padding: 0; }
+  .act:hover { color: var(--text); }
+  .act.on { color: var(--accent); }
+  .sources { margin: 6px 0 2px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; font-size: 13px; }
+  .sources div { padding: 3px 0; display: flex; gap: 8px; }
+  .sources .who { color: var(--muted); flex: 0 0 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sources a { text-decoration: none; } .sources a:hover { text-decoration: underline; }
+  .more { margin: 14px 0 0 34px; }
+  .more button { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; padding: 0; }
+  .empty, .err { color: var(--muted); padding: 30px 0; text-align: center; }
+  .err { color: var(--accent); }
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; gap: 0; }
+    aside { position: static; max-height: none; overflow-x: auto; white-space: nowrap; }
+    aside h3, aside .topics { display: none; }
+    aside .group { display: inline-flex; gap: 4px; }
+    aside a { display: inline-flex; gap: 6px; }
+    #q { max-width: none; order: 5; flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" id="home">全向<b>新聞</b></a>
+  <nav class="tabs" id="tabs">
+    <a data-tab="hot" class="on">熱門</a><a data-tab="new">最新</a><a data-tab="best">精選</a>
+  </nav>
+  <input id="q" type="search" placeholder="搜尋新聞…" aria-label="搜尋">
+  <button id="theme" title="切換深淺色">◐</button>
+</header>
+<div class="layout">
+  <aside>
+    <h3>大類（48 小時）</h3>
+    <div class="group" id="cats"></div>
+    <h3>我的</h3>
+    <div class="group">
+      <a data-view="star">☆ 收藏</a><a data-view="later">⏱ 稍後閱讀</a>
+      <a href="/stocks">📈 產業選股</a>
+    </div>
+  </aside>
+  <main>
+    <div class="crumb"><span id="crumb"></span><span id="updated"></span></div>
+    <ol class="list" id="list"></ol>
+    <div class="more" id="more"></div>
+    <div id="msg"></div>
+  </main>
+</div>
+<script>
+const S = { tab: "hot", category: "", topic: "", q: "", view: "", page: 1, cats: [] };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
+function store(k, v) { try { localStorage.setItem("news." + k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem("news." + k); } catch (e) { return null; } }
+
+function ago(iso) {
+  if (!iso) return "";
+  const m = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 60) return `${Math.round(m)} 分鐘前`;
+  if (m < 1440) return `${Math.round(m / 60)} 小時前`;
+  return `${Math.round(m / 1440)} 天前`;
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = Array.isArray(j.detail) ? j.detail.map((x) => x.msg).join("; ") : j.detail;
+    throw new Error(d || `HTTP ${r.status}`);
+  }
+  return j;
+}
+
+function renderCats() {
+  $("cats").innerHTML = S.cats.map((c) => {
+    const on = S.category === c.category && !S.view;
+    const topics = on && c.topics.length ? `<div class="topics">${c.topics.slice(0, 8).map((t) =>
+      `<a data-topic="${esc(c.category + "›" + t.topic)}" class="${S.topic === c.category + "›" + t.topic ? "on" : ""}">${esc(t.topic)}<span class="n">${t.count}</span></a>`).join("")}</div>` : "";
+    return `<a data-cat="${esc(c.category)}" class="${on && !S.topic ? "on" : ""}">${esc(c.category)}<span class="n">${c.count}</span></a>${topics}`;
+  }).join("");
+  document.querySelectorAll("aside [data-view]").forEach((a) => a.classList.toggle("on", a.dataset.view === S.view));
+  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", !S.view && a.dataset.tab === S.tab));
+}
+
+function crumb() {
+  if (S.view) return S.view === "star" ? "收藏" : "稍後閱讀";
+  const tab = { hot: "熱門", new: "最新", best: "精選（72 小時內報導家數最多）" }[S.tab];
+  const parts = [tab];
+  if (S.category) parts.push(S.category);
+  if (S.topic) parts.push(S.topic.split("›")[1]);
+  if (S.q) parts.push(`搜尋「${S.q}」`);
+  return parts.join(" › ");
+}
+
+function row(e, i) {
+  const topic = (e.topics || "").split("|").find((t) => t.startsWith(e.category + "›"));
+  const hn = e.hn_points ? `<span>▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
+  return `<li data-id="${e.id}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
+    <span class="rank">${i}.</span>
+    <div>
+      <a class="title" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+      <div class="meta">
+        <span class="chip" data-cat="${esc(e.category)}">${esc(topic ? topic.replace("›", " › ") : e.category)}</span>
+        <span class="src" title="${esc((e.outlets || "").split("|").join("、"))}"><b>${e.n_sources}</b> 家媒體</span>
+        ${hn}<span>${ago(e.first_seen)}</span>
+        ${e.n_articles > 1 ? `<button class="act" data-act="expand">▸ ${e.n_articles} 篇報導</button>` : ""}
+        <button class="act ${e.starred ? "on" : ""}" data-act="star" title="收藏">${e.starred ? "★" : "☆"}</button>
+        <button class="act ${e.later ? "on" : ""}" data-act="later" title="稍後閱讀">⏱</button>
+      </div>
+    </div></li>`;
+}
+
+function savedRow(s, i) {
+  return `<li data-url="${esc(s.url)}" data-title="${esc(s.title)}">
+    <span class="rank">${i}.</span>
+    <div><a class="title" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)}</a>
+      <div class="meta"><span>${esc(s.source || "")}</span><span>存於 ${ago(s.saved_at)}</span>
+        <button class="act on" data-act="unsave">移除</button></div></div></li>`;
+}
+
+let reqSeq = 0;  // 快速切換時，只畫最後一次請求的結果
+async function loadList(append) {
+  const my = ++reqSeq;
+  $("crumb").textContent = crumb();
+  $("msg").innerHTML = "";
+  try {
+    if (S.view) {
+      const j = await api(`/api/saved?kind=${S.view}`);
+      if (my !== reqSeq) return;
+      $("list").innerHTML = j.items.map((s, i) => savedRow(s, i + 1)).join("");
+      $("more").innerHTML = ""; $("updated").textContent = "";
+      if (!j.items.length) $("msg").innerHTML = '<div class="empty">還沒有任何項目</div>';
+      return;
+    }
+    const p = new URLSearchParams({ tab: S.tab, page: S.page, per_page: 30 });
+    if (S.category) p.set("category", S.category);
+    if (S.topic) p.set("topic", S.topic);
+    if (S.q) p.set("q", S.q);
+    const j = await api(`/api/news?${p}`);
+    if (my !== reqSeq) return;
+    const start = (S.page - 1) * 30;
+    const html = j.items.map((e, i) => row(e, start + i + 1)).join("");
+    $("list").innerHTML = append ? $("list").innerHTML + html : html;
+    $("updated").textContent = j.computed_at ? `更新於 ${ago(j.computed_at)}` : "";
+    $("more").innerHTML = start + j.items.length < j.total ? '<button id="moreBtn">更多 ›</button>' : "";
+    if (!j.total) $("msg").innerHTML = '<div class="empty">沒有符合的新聞</div>';
+  } catch (e) {
+    if (my !== reqSeq) return;
+    if (!append) $("list").innerHTML = "";
+    $("updated").textContent = "";
+    $("msg").innerHTML = `<div class="err">載入失敗：${esc(e.message)}</div>`;
+  }
+}
+
+async function loadCats() {
+  try { S.cats = await api("/api/news/categories"); } catch (e) { S.cats = []; }
+  renderCats();
+}
+
+function go(patch) {
+  Object.assign(S, { page: 1 }, patch);
+  store("state", JSON.stringify({ tab: S.tab }));
+  renderCats(); loadList(false); window.scrollTo(0, 0);
+}
+
+$("tabs").addEventListener("click", (e) => { const t = e.target.dataset.tab; if (t) go({ tab: t, view: "" }); });
+document.querySelector("aside").addEventListener("click", (e) => {
+  const a = e.target.closest("a"); if (!a || a.getAttribute("href")) return;
+  if (a.dataset.view) go({ view: a.dataset.view });
+  else if (a.dataset.topic) go({ topic: S.topic === a.dataset.topic ? "" : a.dataset.topic, view: "" });
+  else if (a.dataset.cat) go({ category: S.category === a.dataset.cat && !S.topic ? "" : a.dataset.cat, topic: "", view: "" });
+});
+$("home").addEventListener("click", (e) => { e.preventDefault(); $("q").value = ""; go({ tab: "hot", category: "", topic: "", q: "", view: "" }); });
+let qTimer;
+$("q").addEventListener("input", (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => go({ q: e.target.value.trim(), view: "" }), 300); });
+$("more").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { S.page += 1; loadList(true); } });
+
+$("list").addEventListener("click", async (e) => {
+  const chip = e.target.closest(".chip");
+  if (chip) { go({ category: chip.dataset.cat, topic: "", view: "" }); return; }
+  const btn = e.target.closest("[data-act]"); if (!btn) return;
+  const li = btn.closest("li"); const act = btn.dataset.act;
+  try {
+    if (act === "expand") {
+      const box = li.querySelector(".sources");
+      if (box) { box.remove(); btn.textContent = btn.textContent.replace("▾", "▸"); return; }
+      const d = await api(`/api/news/${li.dataset.id}`);
+      const div = document.createElement("div"); div.className = "sources";
+      div.innerHTML = d.articles.map((a) => `<div><span class="who">${esc(a.source)}</span>
+        <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>
+        <span style="color:var(--faint);white-space:nowrap">${ago(a.published_at)}</span></div>`).join("");
+      li.lastElementChild.appendChild(div); btn.textContent = btn.textContent.replace("▸", "▾");
+    } else if (act === "star" || act === "later") {
+      const on = btn.classList.contains("on");
+      if (on) await api(`/api/saved?${new URLSearchParams({ url: li.dataset.url, kind: act })}`, { method: "DELETE" });
+      else await api("/api/saved", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: li.dataset.url, title: li.dataset.title, kind: act }) });
+      btn.classList.toggle("on", !on);
+      if (act === "star") btn.textContent = on ? "☆" : "★";
+    } else if (act === "unsave") {
+      await api(`/api/saved?${new URLSearchParams({ url: li.dataset.url, kind: S.view })}`, { method: "DELETE" });
+      li.remove();
+    }
+  } catch (err) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(err.message)}</div>`; }
+});
+
+$("theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const next = cur === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next; store("theme", next);
+});
+
+(function init() {
+  const t = load("theme"); if (t) document.documentElement.dataset.theme = t;
+  try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
+  loadCats(); loadList(false);
+})();
+</script>
+</body>
+</html>

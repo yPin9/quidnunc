@@ -1,4 +1,4 @@
-"""用真的瀏覽器量測首頁載入時間並做基本操作檢查，存截圖。
+"""用真的瀏覽器量測產業選股頁（/stocks）載入時間並做基本操作檢查，存截圖。
 
 用法（需要 playwright：python -m pip install playwright && playwright install chromium）：
     uv run uvicorn stockdash.app:app --port 8765   # 另一個終端機
@@ -11,7 +11,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765"
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765"
+URL = BASE.rstrip("/") + "/stocks"
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else "data/screens")
 
 

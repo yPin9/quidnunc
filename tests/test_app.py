@@ -66,6 +66,8 @@ def test_missing_db_503(tmp_path, monkeypatch):
     assert TestClient(app).get("/api/industries").status_code == 503
 
 
-def test_index_served(client):
+def test_pages_served(client):
     r = client.get("/")
+    assert r.status_code == 200 and "全向" in r.text
+    r = client.get("/stocks")
     assert r.status_code == 200 and "產業選股表" in r.text
