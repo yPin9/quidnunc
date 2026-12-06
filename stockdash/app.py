@@ -1,4 +1,4 @@
-"""FastAPI 後端：只讀 data/stockdash.db，提供產業清單與選股表。
+"""FastAPI 後端：全向新聞（/）與產業選股表（/stocks），資料都在 data/stockdash.db。
 
 啟動：uv run uvicorn stockdash.app:app --reload
 """
@@ -12,11 +12,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from stockdash import db
+from stockdash.news.api import router as news_router
 
 STATIC = Path(__file__).parent / "static"
 SORT_COLS = ("ret_1d", "ret_1m", "ret_1y", "ret_3y", "ret_5y", "symbol", "close")
 
 app = FastAPI(title="stockdash")
+app.include_router(news_router)
 
 
 def _con():
@@ -73,6 +75,11 @@ def stocks(
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/stocks")
+def stocks_page():
+    return FileResponse(STATIC / "stocks.html")
 
 
 if STATIC.exists():

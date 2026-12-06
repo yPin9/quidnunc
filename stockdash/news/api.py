@@ -1,0 +1,162 @@
+"""全向新聞 API：事件列表、事件內容、分類數量、收藏與稍後閱讀。只讀寫 SQLite。"""
+
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+
+from stockdash import db
+from stockdash.news import CATEGORIES, store
+
+router = APIRouter(prefix="/api")
+BEST_HOURS = 72
+CATEGORY_HOURS = 48
+
+
+def _con():
+    path = db.default_path()
+    if not path.exists():
+        raise HTTPException(503, "找不到資料庫，請先執行 uv run python -m stockdash.news.update")
+    con = db.connect(path)
+    store.init(con)
+    return con
+
+
+def _ago(hours: int) -> str:
+    return (datetime.now(UTC) - timedelta(hours=hours)).isoformat(timespec="seconds")
+
+
+def _saved_flags(con, event_ids: list[int]) -> dict[int, set[str]]:
+    if not event_ids:
+        return {}
+    marks = ",".join("?" for _ in event_ids)
+    rows = con.execute(
+        f"select a.event_id, s.kind from saved s join articles a on a.url = s.url "
+        f"where a.event_id in ({marks})", event_ids,
+    ).fetchall()
+    out: dict[int, set[str]] = {}
+    for eid, kind in rows:
+        out.setdefault(eid, set()).add(kind)
+    return out
+
+
+@router.get("/news")
+def news(
+    tab: Literal["hot", "new", "best"] = "hot",
+    category: str | None = None,
+    topic: str | None = None,
+    q: str | None = None,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(30, ge=1, le=100),
+):
+    where, params = ["1=1"], []
+    if category:
+        where.append("('|' || coalesce(e.categories, e.category) || '|') like ?")
+        params.append(f"%|{category}|%")
+    if topic:
+        where.append("('|' || coalesce(e.topics, '') || '|') like ?")
+        params.append(f"%|{topic}|%")
+    if q:
+        where.append("(e.title like ? or exists (select 1 from articles a "
+                     "where a.event_id = e.id and a.title like ?))")
+        params += [f"%{q}%", f"%{q}%"]
+    if tab == "best":
+        where.append("e.last_seen >= ?")
+        params.append(_ago(BEST_HOURS))
+    order = {
+        "hot": "e.score_hot desc",
+        "new": "e.last_seen desc",
+        "best": "e.score_best desc, e.last_seen desc",
+    }[tab]
+    sql_where = " and ".join(where)
+    with closing(_con()) as con:
+        total = con.execute(f"select count(*) from events e where {sql_where}", params
+                            ).fetchone()[0]
+        rows = [dict(r) for r in con.execute(
+            f"select e.* from events e where {sql_where} order by {order}, e.id "
+            f"limit ? offset ?", params + [per_page, (page - 1) * per_page])]
+        flags = _saved_flags(con, [r["id"] for r in rows])
+        computed = con.execute("select max(computed_at) from events").fetchone()[0]
+    for r in rows:
+        kinds = flags.get(r["id"], set())
+        r["starred"], r["later"] = "star" in kinds, "later" in kinds
+    return {"tab": tab, "category": category, "topic": topic, "q": q, "page": page,
+            "per_page": per_page, "total": total, "computed_at": computed, "items": rows}
+
+
+@router.get("/news/categories")
+def categories():
+    """最近 48 小時各大類、主題的事件數。"""
+    since = _ago(CATEGORY_HOURS)
+    with closing(_con()) as con:
+        rows = con.execute("select categories, topics from events where last_seen >= ?",
+                           (since,)).fetchall()
+    cats = {c: {"count": 0, "topics": {}} for c in CATEGORIES}
+    for cs, ts in rows:
+        for c in (cs or "").split("|"):
+            if c in cats:
+                cats[c]["count"] += 1
+        for t in (ts or "").split("|"):
+            if "›" in t:
+                c, name = t.split("›", 1)
+                if c in cats:
+                    cats[c]["topics"][name] = cats[c]["topics"].get(name, 0) + 1
+    return [
+        {"category": c, "count": v["count"],
+         "topics": [{"topic": t, "count": n}
+                    for t, n in sorted(v["topics"].items(), key=lambda x: -x[1])]}
+        for c, v in cats.items()
+    ]
+
+
+@router.get("/news/{event_id}")
+def event(event_id: int):
+    with closing(_con()) as con:
+        ev = con.execute("select * from events where id=?", (event_id,)).fetchone()
+        if not ev:
+            raise HTTPException(404, "找不到這個事件（資料更新後事件會重新編號）")
+        arts = [dict(r) for r in con.execute(
+            "select a.title, a.url, a.source, a.published_at, a.description, a.hn_points, "
+            "a.hn_comments, a.hn_id, "
+            "exists(select 1 from saved s where s.url=a.url and s.kind='star') starred, "
+            "exists(select 1 from saved s where s.url=a.url and s.kind='later') later "
+            "from articles a where a.event_id=? order by a.published_at", (event_id,))]
+    return {**dict(ev), "articles": arts}
+
+
+class SaveIn(BaseModel):
+    url: str
+    title: str | None = None
+    kind: Literal["star", "later"]
+
+
+@router.get("/saved")
+def saved(kind: Literal["star", "later"]):
+    with closing(_con()) as con:
+        rows = [dict(r) for r in con.execute(
+            "select s.url, s.title, s.saved_at, a.source, a.published_at, a.event_id "
+            "from saved s left join articles a on a.url = s.url where s.kind=? "
+            "order by s.saved_at desc", (kind,))]
+    return {"kind": kind, "items": rows}
+
+
+@router.post("/saved")
+def save(item: SaveIn):
+    if not item.url.startswith(("http://", "https://")):
+        raise HTTPException(422, "url 必須是 http(s) 網址")
+    with closing(_con()) as con:
+        con.execute("insert or replace into saved (url, kind, title, saved_at) values (?,?,?,?)",
+                    (item.url, item.kind, item.title,
+                     datetime.now(UTC).isoformat(timespec="seconds")))
+        con.commit()
+    return {"ok": True}
+
+
+@router.delete("/saved")
+def unsave(url: str, kind: Literal["star", "later"]):
+    with closing(_con()) as con:
+        n = con.execute("delete from saved where url=? and kind=?", (url, kind)).rowcount
+        con.commit()
+    return {"ok": True, "deleted": n}
