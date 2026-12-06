@@ -127,17 +127,17 @@ def event(event_id: int):
 
 
 @router.get("/article")
-def article(url: str, refresh: bool = False):
-    """頁內閱讀：回傳原文內文（擷取失敗時 ok=false 並附原因與 RSS 摘要）。"""
+def article(url: str):
+    """頁內閱讀：即時擷取原文內文、不保存（擷取失敗時 ok=false 並附原因與 RSS 摘要）。"""
     with closing(_con()) as con:
-        rec = reader.get(con, url, refresh)
+        rec = reader.get(con, url)
         if rec is None:
             raise HTTPException(404, "只能閱讀資料庫裡的文章")
         meta = con.execute("select title, source, published_at, description from articles "
                            "where url=?", (url,)).fetchone()
     paras = [p.strip() for p in (rec["text"] or "").splitlines() if p.strip()]
-    return {**dict(meta), "url": url, "final_url": rec["final_url"], "ok": bool(rec["ok"]),
-            "paragraphs": paras, "error": rec["error"], "fetched_at": rec["fetched_at"]}
+    return {**dict(meta), "url": url, "final_url": rec["final_url"], "ok": rec["ok"],
+            "paragraphs": paras, "error": rec["error"]}
 
 
 class SaveIn(BaseModel):
