@@ -34,7 +34,15 @@ NON_ARTICLE = re.compile(
 CHROME_LINES = re.compile(
     r"^(You signed (in|out) (with|in) another tab or window\..*|You switched accounts on another"
     r" tab or window\..*|Dismiss alert|Reload to refresh your session\.?)$")
-CODE_SYMBOLS = set("{}();=<>/*#$_[]|\\&")
+# blob/ 之下的文件檔（RFC、說明文件）是可讀的長文，交給內容判斷；原始碼檔仍由網址規則擋
+DOC_BLOB = re.compile(r"/(-/)?blob/.+\.(md|markdown|rst|adoc|txt)([?#]|$)", re.I)
+
+
+def is_non_article(url: str) -> bool:
+    return bool(NON_ARTICLE.search(url)) and not DOC_BLOB.search(url)
+
+
+CODE_SYMBOLS =set("{}();=<>/*#$_[]|\\&")
 
 
 def looks_like_code(text: str) -> bool:
@@ -87,10 +95,10 @@ def fetch_html(url: str) -> requests.Response:
 def extract(url: str) -> tuple[str, str]:
     """回傳（實際網址, 內文）。失敗丟例外，訊息給使用者看。"""
     real = resolve(url)
-    if NON_ARTICLE.search(real):
+    if is_non_article(real):
         raise ValueError("這是程式碼變更或檔案頁面，不是文章，請開啟原文")
     r = fetch_html(real)
-    if NON_ARTICLE.search(r.url):
+    if is_non_article(r.url):
         raise ValueError("這是程式碼變更或檔案頁面，不是文章，請開啟原文")
     text = trafilatura.extract(r.text, url=r.url, include_comments=False,
                                include_tables=False, favor_precision=True) or ""

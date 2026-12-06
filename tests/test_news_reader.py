@@ -94,10 +94,15 @@ FIX = __import__("pathlib").Path(__file__).parent / "fixtures"
     ("https://gitlab.com/foo/bar/-/merge_requests/3", True),
     ("https://example.org/paper.pdf", True),
     ("https://github.com/openai/mcpfs", False),          # 專案首頁（README）是可讀的文章
+    ("https://github.com/rust-lang/rfcs/blob/master/text/2094-nll.md", False),  # 文件頁可讀
+    ("https://github.com/donnemartin/system-design-primer/blob/master/README.md", False),
+    ("https://gitlab.com/foo/bar/-/blob/main/docs/guide.rst", False),
+    ("https://github.com/python/cpython/blob/main/Lib/json/__init__.py", True),  # 原始碼檔
+    ("https://github.com/foo/bar/blob/main/src/main.rs", True),
     ("https://www.cna.com.tw/news/aopl/202612060017.aspx", False),
 ])
 def test_non_article_urls(url, blocked):
-    assert bool(reader.NON_ARTICLE.search(url)) == blocked
+    assert reader.is_non_article(url) == blocked
 
 
 def test_code_diff_detected_but_prose_with_code_is_not():
