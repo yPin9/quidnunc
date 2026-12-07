@@ -20,12 +20,12 @@ def test_multi_label_capped():
 def test_english_acronym_needs_word_boundary():
     # "said" 不能命中 AI；"AI" 要命中
     assert classify("He said nothing", hint=None)[0] == [OTHER]
-    assert classify("New AI model released", hint=None)[0][0] == "科技"
+    assert classify("New AI model released", hint=None)[0][0] == "AI"  # 5bo.15 起 AI 獨立成大類
 
 
 def test_description_counts_less_than_title():
     cats, _ = classify("Bitcoin falls again", "The Pentagon said nothing", hint=None)
-    assert cats[0] == "財經"
+    assert cats[0] == "加密貨幣"  # 5bo.15 起加密貨幣獨立成大類
 
 
 def test_hacker_news_topic():
