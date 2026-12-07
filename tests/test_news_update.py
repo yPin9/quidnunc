@@ -91,7 +91,8 @@ def test_concurrent_run_is_skipped(tmp_path, monkeypatch):
     path = tmp_path / "t.db"
     (tmp_path / "t.db.update.lock").write_text("123")
     monkeypatch.setattr(update.fetch, "fetch_all", lambda: pytest.fail("不應開始抓取"))
-    assert update.run(str(path)) == 0
+    assert update.run(str(path)) == update.SKIPPED
+    assert update.main(["--db", str(path)]) == 0  # 命令列/排程：撞上別的更新不算失敗
     assert not path.exists()
 
 

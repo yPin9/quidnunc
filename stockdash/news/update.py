@@ -17,6 +17,7 @@ from stockdash.news import cluster, fetch, hn, store
 from stockdash.news.classify import classify
 
 WINDOW_DAYS = 7
+SKIPPED = 2  # run() 的回傳值：另一個更新正在跑，這次沒有執行
 STALE_LOCK_MIN = 20  # 鎖檔超過 20 分鐘視為上次異常中止留下的
 
 
@@ -69,7 +70,7 @@ def run(db_path: str | None = None, hn_n: int = 60, say=print) -> int:
             return _run(path, hn_n, say)
     except Busy as e:
         say(f"另一個更新正在執行（{e}），這次略過")
-        return 0
+        return SKIPPED
 
 
 def _run(db_path: Path, hn_n: int, say=print) -> int:
@@ -128,6 +129,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--hn", type=int, default=60, help="Hacker News 抓前幾則（預設 60）")
     ap.add_argument("--log", help="輸出附加到這個檔案（UTF-8），排程使用")
     a = ap.parse_args(argv)
+    code = _main(a)
+    return 0 if code == SKIPPED else code  # 排程撞上別的更新不算失敗
+
+
+def _main(a) -> int:
     if not a.log:
         return run(a.db, a.hn)
     with open(a.log, "a", encoding="utf-8") as f:

@@ -185,3 +185,23 @@ def test_refresh_reports_failure(client, monkeypatch):
     client.post("/api/refresh")
     st = _wait_refresh(client)
     assert st["code"] == 1 and "網路斷線" in st["lines"][-1]
+
+
+def test_refresh_skipped_when_schedule_takes_lock_first(client, monkeypatch, tmp_path):
+    """POST 檢查時還沒有鎖，執行緒要拿鎖時排程已先拿到：狀態是 skipped，不是 done。"""
+    from stockdash.news import api, update
+
+    real_run = update.run
+
+    def run_after_schedule_started(path, say=print):
+        update.lock_path(db.default_path()).write_text("schedule")
+        try:
+            return real_run(path, say=say)
+        finally:
+            update.lock_path(db.default_path()).unlink()
+
+    monkeypatch.setattr(api, "_refresh", dict(api._refresh, state="idle"))
+    monkeypatch.setattr(update, "run", run_after_schedule_started)
+    assert client.post("/api/refresh").status_code == 200
+    st = _wait_refresh(client)
+    assert st["state"] == "skipped" and st["code"] == update.SKIPPED

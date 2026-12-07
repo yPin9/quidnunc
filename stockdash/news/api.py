@@ -197,8 +197,9 @@ def _do_refresh(path):
     except Exception as e:  # noqa: BLE001 — 要把錯誤顯示在頁面上
         lines.append(f"更新失敗：{type(e).__name__}: {e}")
         code = 1
+    state = "skipped" if code == update.SKIPPED else "done"  # 排程剛好先拿到鎖
     with _refresh_guard:
-        _refresh.update(state="done", code=code, finished_at=_ago(0))
+        _refresh.update(state=state, code=code, finished_at=_ago(0))
 
 
 def _refresh_status():
