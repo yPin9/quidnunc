@@ -12,7 +12,7 @@
 - 排程 stockdash-news-update 每 30 分鐘一次，紀錄在 data/logs/news_update.log，更新有鎖檔防止重疊。之後要調整關鍵字，必須先建新的保留集。
 - 注意：Windows 上 python open(...,'w') 會寫 CRLF，已在 8c5155a 統一為 LF。
 - 5bo.13 已關閉：頁面右上「⟳ 更新」按鈕（POST /api/refresh，背景執行、與排程共用鎖；被排程搶先顯示未執行，失敗直接顯示成功數與失敗來源）。
-- 使用者要求再加 8 大類（共 19）：5bo.14 來源（a655bc5，33 個新 RSS，等審查）；5bo.15 關鍵字已 commit（6f675fe，2026-12-07T15:56:55Z），19 類 48h 內皆有新聞、側欄正常。
+- 使用者要求再加 8 大類（共 19）：5bo.14 來源（a655bc5）審查 fail（Google News 12 個查詢會 429、經理人 RSS 過午夜為空），使用者選修正：Google News 間隔 5 秒＋429 重試一次、移除經理人（見最新 fix commit）；需用修正後多次排程紀錄證明不再 429 再送審；5bo.15 關鍵字已 commit（6f675fe，2026-12-07T15:56:55Z），19 類 48h 內皆有新聞、側欄正常。
   5bo.15 下一步：等排程抓進 6f675fe 之後發布的文章（數小時），依 hint 分層抽樣建 tests/fixtures/classify_heldout4.tsv，標註時不看分類結果，commit 後只跑一次 eval，結果寫 decisions.md，再送審。舊評估集標註（例如 AI 標成科技）已因大類拆分而過時，不再用來比較。
 - 待使用者：5bo.7、rcp.6 final-confirm；確認新熱門公式。commit 皆已 push。
 
