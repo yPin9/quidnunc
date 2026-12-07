@@ -11,7 +11,8 @@
 - 來源 108 個；轉載（不同媒體一字不差的標題）只算一家；11 大類（新增健康與醫療、社會與法治、運動、娛樂與文化），準確率以 classify_heldout3 為準：83.5%（只用來源預設 78.5%）。篩選大類時主要大類優先。
 - 排程 stockdash-news-update 每 30 分鐘一次，紀錄在 data/logs/news_update.log，更新有鎖檔防止重疊。之後要調整關鍵字，必須先建新的保留集。
 - 注意：Windows 上 python open(...,'w') 會寫 CRLF，已在 8c5155a 統一為 LF。
-- 待使用者：5bo.7、rcp.6 final-confirm；確認新熱門公式；push。
+- 5bo.13 手動更新按鈕已完成（272325d，未 push），等 AI 審查。已知小問題：按下後若排程剛好搶到鎖，update.run 會略過並回 0，頁面誤顯示「已更新：新增 0 則」；審查結果回來後一起修。
+- 待使用者：5bo.7、rcp.6 final-confirm；確認新熱門公式。5bo.12 以前的 commit 已 push。
 
 ## 最近完成
 - V1 產業選股表 rcp.1–rcp.6（見 git log）
