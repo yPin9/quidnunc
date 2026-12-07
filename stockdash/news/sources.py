@@ -12,7 +12,8 @@ Xinhua(最新 2018)、Krebs on Security(近 3 天沒有文章)。
 食力/U-CAR/親子天下(404)、Inman/Autoblog(403)、CoinDesk(429)、VentureBeat AI(最新 2026-08)、
 EdSurge/MIT Tech Review AI(近 3 天只有 1 則)、Google News 加密(中文已有動區、鏈新聞，
 減少對 Google News 的請求)、Eurogamer(遊戲來源已足夠)、TechCrunch AI/The Verge AI(
-與既有 TechCrunch、The Verge 文章重複，已由主來源收錄)。
+與既有 TechCrunch、The Verge 文章重複，已由主來源收錄)、經理人(RSS 只列當天文章，
+過午夜為空，審查後移除)。
 """
 
 from dataclasses import dataclass
@@ -212,7 +213,6 @@ FEEDS: list[Feed] = [
     Feed("Google News 職場",
          _gn("%E5%8B%9E%E5%8B%95%E9%83%A8+OR+%E8%96%AA%E8%B3%87+OR+%E5%B0%B1%E6%A5%AD+OR+%E8%A3%81%E5%93%A1+OR+%E5%8B%9E%E5%B7%A5"),
          "zh", "職場與勞動", aggregator=True),
-    Feed("經理人", "https://www.managertoday.com.tw/rss", "zh", "職場與勞動"),
     Feed("HR Dive", "https://www.hrdive.com/feeds/news/", "en", "職場與勞動"),
     Feed("Guardian Work", "https://www.theguardian.com/money/work-and-careers/rss", "en",
          "職場與勞動"),

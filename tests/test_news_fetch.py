@@ -80,6 +80,7 @@ def test_fetch_all_same_host_sequential(monkeypatch):
     from stockdash.news.sources import Feed
 
     monkeypatch.setattr(fetch, "SAME_HOST_GAP", 0)
+    monkeypatch.setattr(fetch, "HOST_GAP", {})
     active: dict[str, int] = {}
     peak: dict[str, int] = {}
     lock = threading.Lock()
@@ -104,3 +105,43 @@ def test_fetch_all_same_host_sequential(monkeypatch):
     arts, log = fetch.fetch_all(feeds, workers=8)
     assert peak["news.google.com"] == 1
     assert len(arts) == 5 and [e[1] for e in log if e[0] == "bad"] == [0]
+
+
+class _Resp:
+    def __init__(self, code, body=b"", headers=None):
+        self.status_code, self.content, self.headers = code, body, headers or {}
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+
+            raise requests.HTTPError(f"{self.status_code} Client Error")
+
+
+def test_fetch_feed_retries_once_after_429(monkeypatch):
+    from stockdash.news import fetch
+    from stockdash.news.sources import Feed
+
+    rss = (b'<?xml version="1.0"?><rss><channel><item><title>t</title><link>http://x/1</link>'
+           b"<pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>")
+    calls, waits = [], []
+    replies = [_Resp(429, headers={"Retry-After": "7"}), _Resp(200, rss)]
+    monkeypatch.setattr(fetch.requests, "get", lambda *a, **k: (calls.append(1), replies.pop(0))[1])
+    monkeypatch.setattr(fetch.time, "sleep", waits.append)
+    rows = fetch.fetch_feed(Feed("g", "https://news.google.com/q", "zh", "國際"))
+    assert len(rows) == 1 and len(calls) == 2 and waits == [7.0]
+
+
+def test_fetch_feed_429_twice_is_reported(monkeypatch):
+    """重試一次仍 429 就照實丟錯（由 fetch_all 記成失敗），不無限重試。"""
+    import pytest
+
+    from stockdash.news import fetch
+    from stockdash.news.sources import Feed
+
+    calls = []
+    monkeypatch.setattr(fetch.requests, "get", lambda *a, **k: (calls.append(1), _Resp(429))[1])
+    monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
+    with pytest.raises(fetch.requests.HTTPError):
+        fetch.fetch_feed(Feed("g", "https://news.google.com/q", "zh", "國際"))
+    assert len(calls) == 2

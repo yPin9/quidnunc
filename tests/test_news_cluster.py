@@ -171,3 +171,5 @@ def test_identical_titles_from_different_outlets_count_once():
     assert C.outlet("Guardian Travel") == C.outlet("The Guardian World") == "The Guardian"
     assert C.outlet("BlockTempo 動區動趨") == C.outlet("動區動趨")
     assert C.outlet("巴哈姆特電玩資訊站") == C.outlet("巴哈姆特 GNN")
+    assert C.outlet("U-CAR新聞") == C.outlet("U-CAR") and C.outlet("纽约时报中文网") == "NYT"
+    assert C.outlet("GNN 新聞網") != C.outlet("巴哈姆特 GNN")

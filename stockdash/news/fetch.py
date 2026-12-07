@@ -17,6 +17,9 @@ from stockdash.news.sources import FEEDS, Feed
 UA = {"User-Agent": "Mozilla/5.0 (personal news reader; stockdash)"}
 DESC_MAX = 280
 SAME_HOST_GAP = 2.0  # 秒
+# 個別網站的間隔（秒）：Google News 12 個查詢間隔 2 秒仍會 429（5bo.14 審查）
+HOST_GAP = {"news.google.com": 5.0}
+RETRY_429_WAIT = 30.0  # 被回 429 時等這麼久（或伺服器 Retry-After，最多 60 秒）再試一次
 _TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"\s+")
 
@@ -80,8 +83,18 @@ def parse_feed(content: bytes, feed: Feed, fetched_at: str) -> list[dict]:
     return rows
 
 
+def _retry_after(r) -> float:
+    try:
+        return min(float(r.headers.get("Retry-After", "")), 60.0)
+    except ValueError:
+        return RETRY_429_WAIT
+
+
 def fetch_feed(feed: Feed, timeout: int = 20) -> list[dict]:
     r = requests.get(feed.url, headers=UA, timeout=timeout)
+    if r.status_code == 429:  # 請求太多：等一下再試一次，還是失敗就照實記錄
+        time.sleep(_retry_after(r))
+        r = requests.get(feed.url, headers=UA, timeout=timeout)
     r.raise_for_status()
     rows = parse_feed(r.content, feed, now_iso())
     if not rows:
@@ -105,9 +118,10 @@ def fetch_all(feeds: list[Feed] = FEEDS, workers: int = 12):
 
     def host_group(group: list[Feed]):
         out = []
+        gap = HOST_GAP.get(urlparse(group[0].url).hostname or "", SAME_HOST_GAP)
         for i, f in enumerate(group):
             if i:
-                time.sleep(SAME_HOST_GAP)
+                time.sleep(gap)
             out.append(one(f))
         return out
 
