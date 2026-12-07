@@ -98,7 +98,7 @@ def fetch_all(feeds: list[Feed] = FEEDS, workers: int = 12):
         except Exception as e:  # noqa: BLE001
             return [], (f.name, 0, 0, f"{type(e).__name__}: {e}"[:300], now_iso())
 
-    # 同一個網站的來源依序抓、間隔 1 秒（同時打 Google News 6 次會被回 429）；不同網站並行
+    # 同網站的來源依序抓、間隔 SAME_HOST_GAP 秒（同時打 Google News 6 次會 429）；不同網站並行
     by_host: dict[str, list[Feed]] = defaultdict(list)
     for f in feeds:
         by_host[urlparse(f.url).hostname or ""].append(f)

@@ -54,6 +54,10 @@ OUTLET_ALIASES = {
     "公視": ["公視", "pts"],
     "RFI": ["rfi", "法廣"],
     "NPR": ["npr"],
+    "關鍵評論網": ["關鍵評論網", "tnl"],
+    "東森": ["ettoday", "東森"],
+    "TVBS": ["tvbs"],
+    "三立": ["三立", "setn"],
 }
 _ALIAS = sorted(((p.lower().replace(" ", ""), name) for name, ps in OUTLET_ALIASES.items()
                  for p in ps), key=lambda x: -len(x[0]))
@@ -180,9 +184,22 @@ def hn_bonus(points: int | None) -> float:
     return math.log2(1 + (points or 0) / 50)
 
 
+_NORM = re.compile(r"[\W_]+")
+
+
+def counted_outlets(members: list[dict]) -> set[str]:
+    """報導家數用的媒體集合。不同媒體一字不差的標題視為轉載（例如 Yahoo、聚財網轉載
+    中央社或自由的稿），只算最早發布的那一家。"""
+    first_by_title: dict[str, dict] = {}
+    for m in sorted(members, key=lambda m: m["published_at"]):
+        key = _NORM.sub("", clean_title(m["title"])).lower()
+        first_by_title.setdefault(key, m)
+    return {outlet(m["source"]) for m in first_by_title.values()}
+
+
 def summarize(members: list[dict], now_ts: float) -> dict:
     """把一個事件的文章整理成事件資料與分數。"""
-    outlets = {outlet(m["source"]) for m in members}
+    outlets = counted_outlets(members)
     first = min(m["published_at"] for m in members)
     last = max(m["published_at"] for m in members)
     hn = max((m.get("hn_points") or 0) for m in members)

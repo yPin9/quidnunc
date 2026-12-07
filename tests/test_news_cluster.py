@@ -76,8 +76,8 @@ def test_outlet_normalization_counts_one_outlet():
     assert C.outlet("旺得富理財網") == C.outlet("工商時報") == "中時"
     assert C.outlet("Defense News") == C.outlet("Military Times")
     assert C.outlet("Ars Technica") == "Ars Technica"
-    members = [art("x", "zh", "自由 國際"), art("x", "zh", "自由時報"),
-               art("x", "zh", "中央社 政治")]
+    members = [art("x1", "zh", "自由 國際"), art("x2", "zh", "自由時報"),
+               art("x3", "zh", "中央社 政治")]  # 標題不同（相同標題會被視為轉載）
     assert C.summarize(members, time.time())["n_sources"] == 2
 
 
@@ -88,13 +88,16 @@ def test_clean_title_strips_google_news_suffix():
 
 def test_hot_score_prefers_more_sources_and_fresher():
     now = (T0 + timedelta(hours=10)).timestamp()
-    many = [art("a", "zh", s, hours=8) for s in ("中央社", "自由時報", "UDN", "Yahoo")]
+    many = [art(f"a{i}", "zh", s, hours=8)
+            for i, s in enumerate(("中央社", "自由時報", "UDN", "Yahoo"))]
     few = [art("b", "zh", "中央社", hours=8)]
-    old = [art("c", "zh", s, hours=-30) for s in ("中央社", "自由時報", "UDN", "Yahoo")]
+    old = [art(f"c{i}", "zh", s, hours=-30)
+           for i, s in enumerate(("中央社", "自由時報", "UDN", "Yahoo"))]
     s_many, s_few, s_old = (C.summarize(m, now)["score_hot"] for m in (many, few, old))
     assert s_many > s_few and s_many > s_old
     # 2 家、6 小時前的事件，排在剛發布 1 小時的單一來源文章前面
-    two = C.summarize([art("d", "zh", s, hours=4) for s in ("中央社", "自由時報")], now)
+    two = C.summarize([art(f"d{i}", "zh", s, hours=4)
+                       for i, s in enumerate(("中央社", "自由時報"))], now)
     fresh = C.summarize([art("e", "zh", "中央社", hours=9)], now)
     assert two["score_hot"] > fresh["score_hot"]
 
@@ -151,3 +154,17 @@ def test_same_outlet_daily_reports_not_merged():
     ev = C.cluster(background() + [d1, d2, p1, p2])
     assert not any(d1 in e and d2 in e for e in ev)
     assert event_of(ev, p1["title"]) is not event_of(ev, p2["title"])
+
+
+def test_identical_titles_from_different_outlets_count_once():
+    """轉載（一字不差的標題）只算最早的那一家；不同寫法的報導照常各算一家。"""
+    t = "胡德堡13死槍擊案兇手遭行刑隊槍決 美軍65年來首度執行死刑"
+    members = [art(t, "zh", "自由 國際", 0), art(t, "zh", "Yahoo 新聞", 1),
+               art(t + "| 國際", "zh", "聚財網", 2),  # 只多了 Google News 尾巴，也算轉載
+               art("美軍65年首次執行死刑 胡德堡13死槍擊案凶手伏法", "zh", "中央社 國際", 3)]
+    s = C.summarize(members, time.time())
+    assert s["n_sources"] == 2 and s["outlets"] == "中央社|自由時報"
+    assert s["n_articles"] == 4
+    assert C.outlet("TNL The News Lens 關鍵評論網") == C.outlet("關鍵評論網")
+    assert C.outlet("ETtoday健康雲") == C.outlet("ETtoday新聞雲") == C.outlet("東森新聞")
+    assert C.outlet("TVBS 健康2.0") == C.outlet("TVBS新聞")
