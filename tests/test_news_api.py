@@ -99,3 +99,15 @@ def test_article_reader_endpoint(client, monkeypatch):
     r = resp.json()
     assert r["ok"] and r["paragraphs"] == ["第一段內容", "第二段內容"] and r["title"] == "軍售新聞"
     assert client.get("/api/article", params={"url": "http://evil"}).status_code == 404
+
+
+def test_category_filter_puts_primary_first(client, tmp_path):
+    con = db.connect(tmp_path / "t.db")
+    ids = [r[0] for r in con.execute("select id from articles order by id")]
+    store.replace_events(con, [
+        (dict(ev("順帶提到國防", "國際", 9, 9.0, 9, 1), categories="國際|國防"), [ids[0]]),
+        (ev("主要是國防", "國防", 2, 1.0, 2, 1), [ids[1]]),
+    ])
+    assert titles(client.get("/api/news", params={"category": "國防"})) == ["主要是國防",
+                                                                         "順帶提到國防"]
+    assert titles(client.get("/api/news")) == ["順帶提到國防", "主要是國防"]  # 不篩選時照分數

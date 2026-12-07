@@ -70,13 +70,18 @@ def news(
         "new": "e.last_seen desc",
         "best": "e.score_best desc, e.last_seen desc",
     }[tab]
+    order_params: list = []
+    if category:
+        # 主要大類是這一類的排前面，只是順帶提到的排後面；各自內部依分頁排序
+        order = "(e.category != ?), " + order
+        order_params = [category]
     sql_where = " and ".join(where)
     with closing(_con()) as con:
         total = con.execute(f"select count(*) from events e where {sql_where}", params
                             ).fetchone()[0]
         rows = [dict(r) for r in con.execute(
             f"select e.* from events e where {sql_where} order by {order}, e.id "
-            f"limit ? offset ?", params + [per_page, (page - 1) * per_page])]
+            f"limit ? offset ?", params + order_params + [per_page, (page - 1) * per_page])]
         flags = _saved_flags(con, [r["id"] for r in rows])
         computed = con.execute("select max(computed_at) from events").fetchone()[0]
     for r in rows:
