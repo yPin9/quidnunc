@@ -7,12 +7,11 @@
 產業選股表（目標 rcp）已完成，rcp.6 只剩使用者 final-confirm，之後會成為新聞平台財經區的分頁。
 
 ## 2026-12-07 更新
-- 5bo.10 已關閉：來源 108 個（新增 61）；轉載（不同媒體一字不差的標題）只算一家；別名補關鍵評論網/東森/TVBS/三立。
-- 5bo.11 審查 fail（等使用者決定）：classify_heldout2 雖在規則前 commit，但寫關鍵字前剛看過那 124 則標題，審查認為不算真正保留集（罕見新詞偏向命中評估集）。建議：不改關鍵字，從之後新抓的文章另建 classify_heldout3，只跑一次。另已做「篩選大類時主要大類優先」（2fa91d7）。
-- 5bo.12 排程已安裝（工作 stockdash-news-update，每 30 分鐘，紀錄 data/logs/news_update.log），更新加鎖防重疊；等審查。
-- 注意：Windows 上 python open(...,'w') 會寫 CRLF；已在 8c5155a 統一為 LF，之後寫檔用 newline='
-' 或二進位。
-- 待使用者：5bo.7、rcp.6 final-confirm；新熱門公式確認；push 新 commit。
+- 5bo.10、5bo.11、5bo.12 都已關閉。
+- 來源 108 個；轉載（不同媒體一字不差的標題）只算一家；11 大類（新增健康與醫療、社會與法治、運動、娛樂與文化），準確率以 classify_heldout3 為準：83.5%（只用來源預設 78.5%）。篩選大類時主要大類優先。
+- 排程 stockdash-news-update 每 30 分鐘一次，紀錄在 data/logs/news_update.log，更新有鎖檔防止重疊。之後要調整關鍵字，必須先建新的保留集。
+- 注意：Windows 上 python open(...,'w') 會寫 CRLF，已在 8c5155a 統一為 LF。
+- 待使用者：5bo.7、rcp.6 final-confirm；確認新熱門公式；push。
 
 ## 最近完成
 - V1 產業選股表 rcp.1–rcp.6（見 git log）
