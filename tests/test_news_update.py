@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from stockdash import db
 from stockdash.news import update
 
@@ -82,3 +84,36 @@ def test_exit_code_requires_majority_of_sources(tmp_path, monkeypatch):
     assert update.run(str(tmp_path / "a.db")) == 1
     monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], logs(24, 23)))
     assert update.run(str(tmp_path / "b.db")) == 0
+
+
+def test_concurrent_run_is_skipped(tmp_path, monkeypatch):
+    """已有更新在跑（鎖檔存在且新）時，第二個直接略過、不碰資料庫。"""
+    path = tmp_path / "t.db"
+    (tmp_path / "t.db.update.lock").write_text("123")
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda: pytest.fail("不應開始抓取"))
+    assert update.run(str(path)) == 0
+    assert not path.exists()
+
+
+def test_stale_lock_is_cleared(tmp_path, monkeypatch):
+    import os
+    import time
+
+    path = tmp_path / "t.db"
+    lock = tmp_path / "t.db.update.lock"
+    lock.write_text("old")
+    old = time.time() - 3600
+    os.utime(lock, (old, old))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], [("x", 1, 0, None, now())]))
+    monkeypatch.setattr(update.hn, "fetch_top", lambda n: [])
+    update.run(str(path))
+    assert path.exists() and not lock.exists()
+
+
+def test_log_option_writes_utf8_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], [("x", 1, 0, None, now())]))
+    monkeypatch.setattr(update.hn, "fetch_top", lambda n: [])
+    log = tmp_path / "u.log"
+    update.main(["--db", str(tmp_path / "t.db"), "--log", str(log)])
+    text = log.read_text(encoding="utf-8")
+    assert "開始更新" in text and "來源" in text

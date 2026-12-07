@@ -44,3 +44,14 @@ python tools/measure_load.py          # 用瀏覽器量測選股頁（需要 pla
 - V1 產業選股表（完成）
 - V2 自選股、即時報價（Fugle / Alpaca）、K 線
 - V3 產業新聞（Finnhub / Google News RSS）
+
+### 自動定時更新新聞（Windows）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\schedule_news.ps1 install    # 每 30 分鐘一次，只在登入時執行
+powershell -ExecutionPolicy Bypass -File tools\schedule_news.ps1 status     # 狀態與最近紀錄
+powershell -ExecutionPolicy Bypass -File tools\schedule_news.ps1 uninstall
+```
+
+紀錄寫在 `data\logs
+ews_update.log`。同一時間只會跑一個更新（鎖檔 `data\stockdash.db.update.lock`，超過 20 分鐘視為殘留會自動清掉），手動執行與排程重疊時，後到的直接略過。

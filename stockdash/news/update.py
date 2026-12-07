@@ -5,18 +5,61 @@
 """
 
 import argparse
+import os
 import sys
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from stockdash import db
 from stockdash.news import cluster, fetch, hn, store
 from stockdash.news.classify import classify
 
 WINDOW_DAYS = 7
+STALE_LOCK_MIN = 20  # 鎖檔超過 20 分鐘視為上次異常中止留下的
+
+
+class Busy(Exception):
+    pass
+
+
+@contextmanager
+def update_lock(db_path: Path):
+    """同一個資料庫一次只跑一個更新（手動與排程重疊時，後到的直接略過）。"""
+    lock = db_path.with_name(db_path.name + ".update.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            if time.time() - lock.stat().st_mtime > STALE_LOCK_MIN * 60:
+                lock.unlink(missing_ok=True)
+                continue
+            raise Busy(str(lock)) from None
+    else:
+        raise Busy(str(lock))
+    try:
+        os.write(fd, f"{os.getpid()} {datetime.now(UTC).isoformat()}".encode())
+        os.close(fd)
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
 
 
 def run(db_path: str | None = None, hn_n: int = 60) -> int:
+    path = Path(db_path) if db_path else db.default_path()
+    try:
+        with update_lock(path):
+            return _run(path, hn_n)
+    except Busy as e:
+        print(f"另一個更新正在執行（{e}），這次略過")
+        return 0
+
+
+def _run(db_path: Path, hn_n: int) -> int:
+    print(f"── {datetime.now().astimezone().isoformat(timespec='seconds')} 開始更新")
     t0 = time.time()
     con = db.connect(db_path)
     store.init(con)
@@ -69,8 +112,19 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="更新全向新聞")
     ap.add_argument("--db", help="資料庫路徑（預設 data/stockdash.db 或 STOCKDASH_DB）")
     ap.add_argument("--hn", type=int, default=60, help="Hacker News 抓前幾則（預設 60）")
+    ap.add_argument("--log", help="輸出附加到這個檔案（UTF-8），排程使用")
     a = ap.parse_args(argv)
-    return run(a.db, a.hn)
+    if not a.log:
+        return run(a.db, a.hn)
+    with open(a.log, "a", encoding="utf-8") as f:
+        sys.stdout = sys.stderr = f
+        try:
+            return run(a.db, a.hn)
+        except Exception as e:  # noqa: BLE001 — 排程沒有人看主控台，錯誤也要寫進紀錄
+            print(f"更新失敗：{type(e).__name__}: {e}")
+            return 1
+        finally:
+            sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
 
 
 if __name__ == "__main__":
