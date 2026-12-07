@@ -44,6 +44,12 @@
     background: var(--panel); color: var(--text); border: 1px solid var(--line);
     border-radius: 6px; padding: 5px 10px; font: inherit;
   }
+  #refresh { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px;
+    padding: 4px 9px; cursor: pointer; font: inherit; white-space: nowrap; }
+  #refresh:disabled { cursor: wait; opacity: .7; }
+  #refmsg { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; max-width: 220px; }
+  #refmsg.err { color: #e5484d; }
   #theme { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px;
     padding: 4px 9px; cursor: pointer; font: inherit; }
   .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px;
@@ -120,6 +126,8 @@
     <a data-tab="hot" class="on">熱門</a><a data-tab="new">最新</a><a data-tab="best">精選</a>
   </nav>
   <input id="q" type="search" placeholder="搜尋新聞…" aria-label="搜尋">
+  <button id="refresh" title="立刻抓一次所有來源（約 1 分鐘）">⟳ 更新</button>
+  <span id="refmsg" aria-live="polite"></span>
   <button id="theme" title="切換深淺色">◐</button>
 </header>
 <div class="layout">
@@ -369,10 +377,53 @@ $("theme").addEventListener("click", () => {
   document.documentElement.dataset.theme = next; store("theme", next);
 });
 
+// ── 手動更新：POST /api/refresh 後每 2 秒查狀態，完成就重新載入 ──
+let refTimer = null;
+function showRefresh(st) {
+  const btn = $("refresh"), msg = $("refmsg");
+  const busy = st.state === "running" || st.state === "busy";
+  btn.disabled = busy;
+  msg.classList.remove("err");
+  msg.title = (st.lines || []).join("\n");
+  if (st.state === "running") {
+    const sec = Math.round((Date.now() - Date.parse(st.started_at)) / 1000);
+    btn.textContent = `⟳ 更新中… ${Math.max(sec, 0)} 秒`; msg.textContent = "";
+  } else if (st.state === "busy") {
+    btn.textContent = "⟳ 更新中…"; msg.textContent = "排程正在更新";
+  } else {
+    btn.textContent = "⟳ 更新";
+    if (st.state === "done") {
+      const line = (st.lines || []).find((l) => l.startsWith("來源")) || "";
+      const added = line.match(/新增 (\d+) 則/);
+      const fails = (st.lines || []).filter((l) => l.includes("[失敗]")).length;
+      if (st.code === 0) {
+        msg.textContent = `已更新：新增 ${added ? added[1] : 0} 則` + (fails ? `，${fails} 個來源失敗` : "");
+      } else {
+        msg.textContent = (st.lines || []).slice(-1)[0] || "更新失敗";
+        msg.classList.add("err");
+      }
+    }
+  }
+  return busy;
+}
+async function pollRefresh(wasBusy) {
+  clearTimeout(refTimer);
+  let st;
+  try { st = await api("/api/refresh"); } catch (e) { refTimer = setTimeout(() => pollRefresh(wasBusy), 4000); return; }
+  const busy = showRefresh(st);
+  if (busy) { refTimer = setTimeout(() => pollRefresh(true), 2000); return; }
+  if (wasBusy) { loadCats(); loadList(false); }
+}
+$("refresh").addEventListener("click", async () => {
+  try { showRefresh(await api("/api/refresh", { method: "POST" })); }
+  catch (e) { $("refmsg").textContent = e.message; $("refmsg").classList.add("err"); }
+  pollRefresh(true);
+});
+
 (function init() {
   const t = load("theme"); if (t) document.documentElement.dataset.theme = t;
   try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
-  loadCats(); loadList(false);
+  loadCats(); loadList(false); pollRefresh(false);
 })();
 </script>
 </body>

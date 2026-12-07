@@ -24,10 +24,23 @@ class Busy(Exception):
     pass
 
 
+def lock_path(db_path: Path) -> Path:
+    return db_path.with_name(db_path.name + ".update.lock")
+
+
+def is_running(db_path: Path) -> bool:
+    """有沒有其他更新（排程或手動）正在跑：鎖檔存在且不是殘留。"""
+    lock = lock_path(db_path)
+    try:
+        return time.time() - lock.stat().st_mtime <= STALE_LOCK_MIN * 60
+    except FileNotFoundError:
+        return False
+
+
 @contextmanager
 def update_lock(db_path: Path):
     """同一個資料庫一次只跑一個更新（手動與排程重疊時，後到的直接略過）。"""
-    lock = db_path.with_name(db_path.name + ".update.lock")
+    lock = lock_path(db_path)
     lock.parent.mkdir(parents=True, exist_ok=True)
     for _ in range(2):
         try:
@@ -48,18 +61,19 @@ def update_lock(db_path: Path):
         lock.unlink(missing_ok=True)
 
 
-def run(db_path: str | None = None, hn_n: int = 60) -> int:
+def run(db_path: str | None = None, hn_n: int = 60, say=print) -> int:
+    """執行一次更新。say 接收每一行進度訊息（預設印到主控台；網頁按鈕用來收集結果）。"""
     path = Path(db_path) if db_path else db.default_path()
     try:
         with update_lock(path):
-            return _run(path, hn_n)
+            return _run(path, hn_n, say)
     except Busy as e:
-        print(f"另一個更新正在執行（{e}），這次略過")
+        say(f"另一個更新正在執行（{e}），這次略過")
         return 0
 
 
-def _run(db_path: Path, hn_n: int) -> int:
-    print(f"── {datetime.now().astimezone().isoformat(timespec='seconds')} 開始更新")
+def _run(db_path: Path, hn_n: int, say=print) -> int:
+    say(f"── {datetime.now().astimezone().isoformat(timespec='seconds')} 開始更新")
     t0 = time.time()
     con = db.connect(db_path)
     store.init(con)
@@ -76,10 +90,10 @@ def _run(db_path: Path, hn_n: int) -> int:
     new = store.save_articles(con, articles)
     store.log_fetch(con, log)
     ok = sum(1 for entry in log if entry[1])
-    print(f"來源 {ok}/{len(log)} 成功；抓到 {len(articles)} 則，新增 {new} 則")
+    say(f"來源 {ok}/{len(log)} 成功；抓到 {len(articles)} 則，新增 {new} 則")
     for name, good, _, err, _ in log:
         if not good:
-            print(f"  [失敗] {name}：{err}")
+            say(f"  [失敗] {name}：{err}")
 
     since = (datetime.now(UTC) - timedelta(days=WINDOW_DAYS)).isoformat(timespec="seconds")
     rows = [dict(r) for r in con.execute("select * from articles where published_at >= ?",
@@ -100,9 +114,9 @@ def _run(db_path: Path, hn_n: int) -> int:
         events.append((ev, [m["id"] for m in members]))
     n_events = store.replace_events(con, events)
     multi = sum(1 for ev, _ in events if ev["n_sources"] >= 2)
-    print(f"最近 {WINDOW_DAYS} 天 {len(rows)} 則文章 → {n_events} 個事件"
+    say(f"最近 {WINDOW_DAYS} 天 {len(rows)} 則文章 → {n_events} 個事件"
           f"（{multi} 個有 2 家以上報導）")
-    print(f"完成，耗時 {time.time() - t0:.0f} 秒")
+    say(f"完成，耗時 {time.time() - t0:.0f} 秒")
     return 0 if ok * 2 > len(log) else 1  # 成功來源要超過一半
 
 

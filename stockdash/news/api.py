@@ -1,5 +1,6 @@
-"""全向新聞 API：事件列表、事件內容、分類數量、收藏與稍後閱讀。只讀寫 SQLite。"""
+"""全向新聞 API：事件列表、事件內容、分類數量、收藏與稍後閱讀、手動更新。只讀寫 SQLite。"""
 
+import threading
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -8,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from stockdash import db
-from stockdash.news import CATEGORIES, reader, store
+from stockdash.news import CATEGORIES, reader, store, update
 
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
@@ -180,3 +181,46 @@ def unsave(url: str, kind: Literal["star", "later"]):
         n = con.execute("delete from saved where url=? and kind=?", (url, kind)).rowcount
         con.commit()
     return {"ok": True, "deleted": n}
+
+
+# ── 手動更新（網頁按鈕）：背景執行緒跑一次 update.run，與排程共用鎖檔 ──
+_refresh = {"state": "idle", "started_at": None, "finished_at": None, "code": None,
+            "lines": []}
+_refresh_guard = threading.Lock()
+
+
+def _do_refresh(path):
+    lines: list[str] = []
+    _refresh["lines"] = lines
+    try:
+        code = update.run(str(path), say=lines.append)
+    except Exception as e:  # noqa: BLE001 — 要把錯誤顯示在頁面上
+        lines.append(f"更新失敗：{type(e).__name__}: {e}")
+        code = 1
+    with _refresh_guard:
+        _refresh.update(state="done", code=code, finished_at=_ago(0))
+
+
+def _refresh_status():
+    path = db.default_path()
+    st = dict(_refresh, lines=list(_refresh["lines"]))
+    if st["state"] != "running" and update.is_running(path):
+        st["state"] = "busy"  # 排程或命令列的更新正在跑
+    return st
+
+
+@router.get("/refresh")
+def refresh_status():
+    return _refresh_status()
+
+
+@router.post("/refresh")
+def refresh():
+    path = db.default_path()
+    with _refresh_guard:
+        if _refresh["state"] == "running" or update.is_running(path):
+            raise HTTPException(409, "正在更新中，請稍候")
+        _refresh.update(state="running", started_at=_ago(0), finished_at=None, code=None,
+                        lines=[])
+    threading.Thread(target=_do_refresh, args=(path,), daemon=True).start()
+    return _refresh_status()

@@ -111,3 +111,77 @@ def test_category_filter_puts_primary_first(client, tmp_path):
     assert titles(client.get("/api/news", params={"category": "國防"})) == ["主要是國防",
                                                                          "順帶提到國防"]
     assert titles(client.get("/api/news")) == ["順帶提到國防", "主要是國防"]  # 不篩選時照分數
+
+
+def _wait_refresh(client):
+    import time
+
+    for _ in range(100):
+        st = client.get("/api/refresh").json()
+        if st["state"] != "running":
+            return st
+        time.sleep(0.02)
+    raise AssertionError("更新沒有結束")
+
+
+def test_refresh_runs_update_and_reports(client, monkeypatch):
+    from stockdash.news import api, update
+
+    calls = []
+
+    def fake_run(path, say=print):
+        calls.append(path)
+        say("來源 3/3 成功；抓到 5 則，新增 2 則")
+        return 0
+
+    monkeypatch.setattr(api, "_refresh", dict(api._refresh, state="idle"))
+    monkeypatch.setattr(update, "run", fake_run)
+    r = client.post("/api/refresh")
+    assert r.status_code == 200
+    st = _wait_refresh(client)
+    assert st["state"] == "done" and st["code"] == 0
+    assert st["lines"] == ["來源 3/3 成功；抓到 5 則，新增 2 則"] and len(calls) == 1
+
+
+def test_refresh_rejected_while_running(client, monkeypatch):
+    """自己正在跑、或排程持有鎖檔時，再按不會重複執行。"""
+    import threading
+
+    from stockdash.news import api, update
+
+    gate = threading.Event()
+    calls = []
+
+    def slow_run(path, say=print):
+        calls.append(path)
+        gate.wait(5)
+        return 0
+
+    monkeypatch.setattr(api, "_refresh", dict(api._refresh, state="idle"))
+    monkeypatch.setattr(update, "run", slow_run)
+    assert client.post("/api/refresh").status_code == 200
+    assert client.post("/api/refresh").status_code == 409
+    gate.set()
+    assert _wait_refresh(client)["state"] == "done" and len(calls) == 1
+
+    lock = update.lock_path(db.default_path())
+    lock.write_text("x")
+    try:
+        assert client.get("/api/refresh").json()["state"] == "busy"
+        assert client.post("/api/refresh").status_code == 409
+    finally:
+        lock.unlink()
+    assert len(calls) == 1
+
+
+def test_refresh_reports_failure(client, monkeypatch):
+    from stockdash.news import api, update
+
+    def boom(path, say=print):
+        raise RuntimeError("網路斷線")
+
+    monkeypatch.setattr(api, "_refresh", dict(api._refresh, state="idle"))
+    monkeypatch.setattr(update, "run", boom)
+    client.post("/api/refresh")
+    st = _wait_refresh(client)
+    assert st["code"] == 1 and "網路斷線" in st["lines"][-1]
