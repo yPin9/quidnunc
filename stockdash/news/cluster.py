@@ -45,7 +45,7 @@ OUTLET_ALIASES = {
     "台視": ["台視"],
     "國防部": ["中華民國國防部", "青年日報", "軍事新聞通訊社"],
     "Sightline": ["defensenews", "militarytimes", "c4isrnet"],  # 同集團，標題常完全相同
-    "BBC": ["bbc"], "DW": ["dw"], "CNBC": ["cnbc"], "The Guardian": ["theguardian"],
+    "BBC": ["bbc"], "DW": ["dw"], "CNBC": ["cnbc"], "The Guardian": ["theguardian", "guardian"],
     "Google News": ["googlenews"],
     "NYT": ["nyt", "thenewyorktimes", "紐約時報"],
     "Bloomberg": ["bloomberg", "彭博"],
@@ -58,6 +58,8 @@ OUTLET_ALIASES = {
     "東森": ["ettoday", "東森"],
     "TVBS": ["tvbs"],
     "三立": ["三立", "setn"],
+    "動區動趨": ["動區", "blocktempo"], "鏈新聞": ["鏈新聞", "abmedia"],
+    "巴哈姆特": ["巴哈姆特"],
 }
 _ALIAS = sorted(((p.lower().replace(" ", ""), name) for name, ps in OUTLET_ALIASES.items()
                  for p in ps), key=lambda x: -len(x[0]))

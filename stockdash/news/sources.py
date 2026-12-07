@@ -8,6 +8,11 @@ BleepingComputer(403)、Focus Taiwan(404)、數位時代(404)、風傳媒(404)�
 自由 健康/環境資訊中心/元氣網/康健/運動視界(404)、聯合 即時/社會/運動、ETtoday 即時/新聞/星光、
 NYT Sports、Nikkei Asia(解析不到文章)、天下雜誌(最新 2021)、WSJ 三個(最新 2025-01)、
 Xinhua(最新 2018)、Krebs on Security(近 3 天沒有文章)。
+2026-12-07 第二次擴充（5bo.14，8 個新大類）：實測 49 個候選。未加入的：自由 消費/自由 地產/
+食力/U-CAR/親子天下(404)、Inman/Autoblog(403)、CoinDesk(429)、VentureBeat AI(最新 2026-08)、
+EdSurge/MIT Tech Review AI(近 3 天只有 1 則)、Google News 加密(中文已有動區、鏈新聞，
+減少對 Google News 的請求)、Eurogamer(遊戲來源已足夠)、TechCrunch AI/The Verge AI(
+與既有 TechCrunch、The Verge 文章重複，已由主來源收錄)。
 """
 
 from dataclasses import dataclass
@@ -163,4 +168,59 @@ FEEDS: list[Feed] = [
     Feed("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "en", "財經"),
     Feed("Nature News", "https://www.nature.com/nature.rss", "en", "科學與太空"),
     Feed("Phys.org", "https://phys.org/rss-feed/", "en", "科學與太空"),
+    # ── 2026-12-07 新大類來源（5bo.14）──
+    # 生活與消費
+    Feed("Google News 生活消費",
+         _gn("%E7%BE%8E%E9%A3%9F+OR+%E6%97%85%E9%81%8A+OR+%E7%99%BE%E8%B2%A8+OR+%E7%89%A9%E5%83%B9+OR+%E5%84%AA%E6%83%A0"),
+         "zh", "生活與消費", aggregator=True),
+    Feed("Guardian Travel", "https://www.theguardian.com/travel/rss", "en", "生活與消費"),
+    Feed("Guardian Food", "https://www.theguardian.com/food/rss", "en", "生活與消費"),
+    Feed("Skift", "https://skift.com/feed/", "en", "生活與消費"),
+    Feed("The Points Guy", "https://thepointsguy.com/feed/", "en", "生活與消費"),
+    # 房地產
+    Feed("Google News 房地產",
+         _gn("%E6%88%BF%E5%83%B9+OR+%E6%88%BF%E5%B8%82+OR+%E6%89%93%E6%88%BF+OR+%E5%BB%BA%E6%A1%88+OR+%E6%88%BF%E8%B2%B8"),
+         "zh", "房地產", aggregator=True),
+    Feed("HousingWire", "https://www.housingwire.com/feed/", "en", "房地產"),
+    Feed("Guardian Housing", "https://www.theguardian.com/society/housing/rss", "en", "房地產"),
+    # 交通與汽車
+    Feed("Google News 汽車交通",
+         _gn("%E6%B1%BD%E8%BB%8A+OR+%E9%9B%BB%E5%8B%95%E8%BB%8A+OR+%E6%96%B0%E8%BB%8A+OR+%E9%AB%98%E9%90%B5+OR+%E8%88%AA%E7%A9%BA%E5%85%AC%E5%8F%B8"),
+         "zh", "交通與汽車", aggregator=True),
+    Feed("InsideEVs", "https://insideevs.com/rss/news/all/", "en", "交通與汽車"),
+    Feed("Car and Driver", "https://www.caranddriver.com/rss/all.xml/", "en", "交通與汽車"),
+    Feed("Simple Flying", "https://simpleflying.com/feed/", "en", "交通與汽車"),
+    # 教育
+    Feed("Google News 教育",
+         _gn("%E6%95%99%E8%82%B2%E9%83%A8+OR+%E5%AD%B8%E6%B8%AC+OR+%E5%A4%A7%E5%AD%B8+OR+%E6%A0%A1%E5%9C%92+OR+%E6%95%99%E5%B8%AB"),
+         "zh", "教育", aggregator=True),
+    Feed("Guardian Education", "https://www.theguardian.com/education/rss", "en", "教育"),
+    Feed("Inside Higher Ed", "https://www.insidehighered.com/rss.xml", "en", "教育"),
+    Feed("Hechinger Report", "https://hechingerreport.org/feed/", "en", "教育"),
+    # AI
+    Feed("Google News AI",
+         _gn("%E4%BA%BA%E5%B7%A5%E6%99%BA%E6%85%A7+OR+%E7%94%9F%E6%88%90%E5%BC%8FAI+OR+ChatGPT+OR+AI%E6%A8%A1%E5%9E%8B"),
+         "zh", "AI", aggregator=True),
+    Feed("The Decoder", "https://the-decoder.com/feed/", "en", "AI"),
+    # 加密貨幣
+    Feed("動區動趨", "https://www.blocktempo.com/feed/", "zh", "加密貨幣"),
+    Feed("鏈新聞", "https://abmedia.io/feed", "zh", "加密貨幣"),
+    Feed("Cointelegraph", "https://cointelegraph.com/rss", "en", "加密貨幣"),
+    Feed("Decrypt", "https://decrypt.co/feed", "en", "加密貨幣"),
+    Feed("The Block", "https://www.theblock.co/rss.xml", "en", "加密貨幣"),
+    # 職場與勞動
+    Feed("Google News 職場",
+         _gn("%E5%8B%9E%E5%8B%95%E9%83%A8+OR+%E8%96%AA%E8%B3%87+OR+%E5%B0%B1%E6%A5%AD+OR+%E8%A3%81%E5%93%A1+OR+%E5%8B%9E%E5%B7%A5"),
+         "zh", "職場與勞動", aggregator=True),
+    Feed("經理人", "https://www.managertoday.com.tw/rss", "zh", "職場與勞動"),
+    Feed("HR Dive", "https://www.hrdive.com/feeds/news/", "en", "職場與勞動"),
+    Feed("Guardian Work", "https://www.theguardian.com/money/work-and-careers/rss", "en",
+         "職場與勞動"),
+    # 遊戲與動漫
+    Feed("巴哈姆特 GNN", "https://gnn.gamer.com.tw/rss.xml", "zh", "遊戲與動漫"),
+    Feed("4Gamers", "https://www.4gamers.com.tw/rss/latest-news", "zh", "遊戲與動漫"),
+    Feed("Polygon", "https://www.polygon.com/rss/index.xml", "en", "遊戲與動漫"),
+    Feed("Kotaku", "https://kotaku.com/rss", "en", "遊戲與動漫"),
+    Feed("Anime News Network", "https://www.animenewsnetwork.com/all/rss.xml", "en", "遊戲與動漫"),
+    Feed("GamesIndustry.biz", "https://www.gamesindustry.biz/feed", "en", "遊戲與動漫"),
 ]

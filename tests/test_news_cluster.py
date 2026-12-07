@@ -168,3 +168,6 @@ def test_identical_titles_from_different_outlets_count_once():
     assert C.outlet("TNL The News Lens 關鍵評論網") == C.outlet("關鍵評論網")
     assert C.outlet("ETtoday健康雲") == C.outlet("ETtoday新聞雲") == C.outlet("東森新聞")
     assert C.outlet("TVBS 健康2.0") == C.outlet("TVBS新聞")
+    assert C.outlet("Guardian Travel") == C.outlet("The Guardian World") == "The Guardian"
+    assert C.outlet("BlockTempo 動區動趨") == C.outlet("動區動趨")
+    assert C.outlet("巴哈姆特電玩資訊站") == C.outlet("巴哈姆特 GNN")
