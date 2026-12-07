@@ -49,8 +49,9 @@ def main() -> int:
         pg.wait_for_selector("#list .reader", state="detached")
 
         # 點「國防」大類，再展開第一個多篇事件
-        pg.click("#cats a[data-cat='國防']")
-        pg.wait_for_function("document.querySelector('#crumb').textContent.includes('國防')")
+        with pg.expect_response(lambda r: "/api/news?" in r.url and "category=" in r.url):
+            pg.click("#cats a[data-cat='國防']")
+        pg.wait_for_timeout(100)  # 等列表重畫
         pg.wait_for_selector("#list li")
         chips = pg.locator("#list li .chip").all_inner_texts()
         # 篩選含次要大類，所以 chip（主要大類）不一定是國防；至少要有結果、且多數是國防
