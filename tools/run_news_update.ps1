@@ -1,5 +1,4 @@
-﻿# 排程呼叫：在專案資料夾執行一次新聞更新，輸出附加到 data\logs
-ews_update.log（超過 5 MB 時先輪替）。
+﻿# 排程呼叫：在專案資料夾執行一次新聞更新，輸出附加到 data/logs/news_update.log（超過 5 MB 時先輪替）。
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
