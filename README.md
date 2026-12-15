@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://ypin9.github.io/quidnunc/">介紹網站</a> •
   <a href="#安裝">安裝</a> •
   <a href="#使用">使用</a> •
   <a href="#運作方式">運作方式</a> •
