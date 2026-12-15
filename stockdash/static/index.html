@@ -13,7 +13,7 @@
 </head>
 <body>
 <header><div class="bar">
-  <a class="brand" href="/" id="home" title="survey ← Latin super + videre: to look over">Over<b>look</b></a>
+  <a class="brand" href="/" id="home" title="回首頁">Over<b>look</b></a>
   <nav class="tabs" id="tabs">
     <a data-tab="hot" class="on">熱門</a><a data-tab="new">最新</a><a data-tab="best">精選</a>
   </nav>
@@ -38,7 +38,6 @@
       <a data-view="archive">歷史資料</a>
       <a data-view="rules">追蹤與屏蔽規則</a>
       <a data-view="sources">來源狀態<span class="n" id="srcN"></span></a>
-      <a href="/logout" id="logout" hidden>登出</a>
     </div>
   </aside>
   <main>
@@ -67,7 +66,6 @@ function ago(iso) {
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
-  if (r.status === 401) { location.href = "/login"; throw new Error("需要登入"); }  // 其他裝置的登入過期
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const d = Array.isArray(j.detail) ? j.detail.map((x) => x.msg).join("; ") : j.detail;
@@ -609,7 +607,6 @@ document.addEventListener("keydown", (e) => {
   try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
   S.unread = load("unread") === "1"; $("unreadBtn").classList.toggle("on", S.unread);
   loadCats(); loadRules(); loadSourceCounts(); pollRefresh(false);
-  api("/api/session").then((s) => { $("logout").hidden = s.local; }).catch(() => {});
   api("/api/visit", { method: "POST" }).then((v) => { S.since = v.since_id; })
     .catch(() => {}).finally(() => loadList(false));
 })();

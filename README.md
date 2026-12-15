@@ -5,8 +5,7 @@
 <h1 align="center">Overlook</h1>
 
 <p align="center">
-  從 140 個新聞來源，一眼看遍 19 個領域正在發生的事<br>
-  <sub>survey ← 拉丁文 <i>super</i>（在上）＋ <i>videre</i>（看）：to look over，從高處看遍</sub>
+  從 140 個新聞來源，一眼看遍 19 個領域正在發生的事
 </p>
 
 <p align="center">
@@ -63,15 +62,6 @@ git clone https://github.com/yPin9/survey_all_things.git
 - 右上 **⟳ 更新** 立刻抓新聞；不按也沒關係，排程每 30 分鐘會自動更新（只在你登入 Windows 時執行）。
 - 鍵盤操作：`j`／`k` 上下移動、`o` 或 Enter 開啟全文、`m` 切換已讀、`u` 只看未讀、`x` 全標已讀、`s` 收藏、`/` 搜尋、`1`–`3` 切換分頁、Esc 離開搜尋框。
 - 追蹤與屏蔽：左欄「追蹤與屏蔽規則」新增規則；「追蹤」列出命中追蹤關鍵字的事件。
-
-### 用手機看（同一個 Wi-Fi）
-
-在命令列執行 `start.cmd -Lan`。第一次會要你設定密碼（至少 8 個字元），接著印出手機要開的網址（例如 `http://192.168.1.23:8765`）。
-
-- 手機、平板第一次連線要輸入密碼，登入狀態保留 30 天；這台電腦本身不需登入。
-- 同一個 IP 連續輸錯 5 次會鎖 5 分鐘。改密碼會讓所有已登入的裝置失效。
-- Windows 防火牆詢問時只勾「**私人網路**」。區網內的連線沒有加密，**不要在公共 Wi-Fi 使用**，也不要把這個埠開到網際網路上。
-- 改密碼：`uv run python -m stockdash.auth set-password`；關閉區網存取：`uv run python -m stockdash.auth clear-password`，或不加 `-Lan` 啟動。
 
 手動指令（任何系統）：
 
