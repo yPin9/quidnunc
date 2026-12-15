@@ -19,6 +19,10 @@ EdSurge/MIT Tech Review AI(近 3 天只有 1 則)、Google News 加密(中文已
 中央廣播電台/TVBS/端傳媒/信傳媒(404)、財新 Caixin(403)、商業周刊/今周刊/The Real Deal/
 Yahoo 房地產(解析不到文章)、WHO(最新 2026-10)、Labor Notes/Import AI(近一週沒有文章)、
 Google AI Blog(近 3 天沒有文章)、科技新報 AI(主來源已收錄)。
+2026-12-15 第四次擴充：再實測 44 個，加入 18 個（科技社群、各地區、科學健康經濟）。未加入的：
+NHK World/共同社/Nippon.com/Kyiv Independent/聯合早報/遠見/獨立評論@天下/鳴人堂/T客邦(404)、
+IMF(403)、Nikkei Asia/美國之音/總統府/中央銀行(解析不到文章)、Undark/Calculated Risk/
+Knowable(近期沒有文章)；台灣事實查核、行政院、工商時報、MoneyDJ 與運動娛樂來源暫不加入。
 """
 
 from dataclasses import dataclass
@@ -268,4 +272,30 @@ FEEDS: list[Feed] = [
     Feed("Bisnow", "https://www.bisnow.com/rss", "en", "房地產"),
     Feed("Fast Company Work Life", "https://www.fastcompany.com/work-life/rss", "en",
          "職場與勞動"),
+    # ── 2026-12-15 第四次擴充 ──
+    # 科技社群與產業分析
+    Feed("Techmeme", "https://www.techmeme.com/feed.xml", "en", "科技"),
+    Feed("Lobsters", "https://lobste.rs/rss", "en", "科技"),
+    Feed("LWN.net", "https://lwn.net/headlines/rss", "en", "科技"),
+    Feed("Stratechery", "https://stratechery.com/feed/", "en", "科技"),
+    # 世界各地區（Middle East Eye 有一定立場）
+    Feed("Euronews", "https://www.euronews.com/rss?level=theme&name=news", "en", "國際"),
+    Feed("Le Monde English", "https://www.lemonde.fr/en/rss/une.xml", "en", "國際"),
+    Feed("Politico Europe", "https://www.politico.eu/feed/", "en", "國際"),
+    Feed("Meduza", "https://meduza.io/rss/en/all", "en", "國際"),
+    Feed("The Hindu International",
+         "https://www.thehindu.com/news/international/feeder/default.rss", "en", "國際"),
+    Feed("Middle East Eye", "https://www.middleeasteye.net/rss", "en", "國際"),
+    Feed("Rappler", "https://www.rappler.com/feed/", "en", "國際"),
+    Feed("紐約時報中文網", "https://cn.nytimes.com/rss/", "zh", "國際"),
+    # 科學、健康與經濟
+    Feed("Scientific American", "http://rss.sciam.com/ScientificAmerican-Global", "en",
+         "科學與太空"),
+    Feed("Science News (AAAS)", "https://www.science.org/rss/news_current.xml", "en",
+         "科學與太空"),
+    Feed("KFF Health News", "https://kffhealthnews.org/feed/", "en", "健康與醫療"),
+    Feed("MedPage Today", "https://www.medpagetoday.com/rss/headlines.xml", "en", "健康與醫療"),
+    Feed("Liberty Street Economics", "https://libertystreeteconomics.newyorkfed.org/feed/", "en",
+         "財經"),
+    Feed("Noahpinion", "https://www.noahpinion.blog/feed", "en", "財經"),
 ]

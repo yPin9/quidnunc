@@ -61,6 +61,7 @@ OUTLET_ALIASES = {
     "動區動趨": ["動區", "blocktempo"], "鏈新聞": ["鏈新聞", "abmedia"],
     "巴哈姆特": ["巴哈姆特"], "U-CAR": ["u-car"],
     "The Economist": ["theeconomist", "economist"], "新頭殼": ["新頭殼", "newtalk"],
+    "Politico": ["politico"],
 }
 _ALIAS = sorted(((p.lower().replace(" ", ""), name) for name, ps in OUTLET_ALIASES.items()
                  for p in ps), key=lambda x: -len(x[0]))
