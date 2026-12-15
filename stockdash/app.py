@@ -9,11 +9,14 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from stockdash import auth
 from stockdash.news.api import router as news_router
 
 STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="Overlook")
+app.add_middleware(auth.AuthMiddleware)  # 其他裝置連線需要登入；本機不用
+app.include_router(auth.router)
 app.include_router(news_router)
 
 
