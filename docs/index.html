@@ -107,6 +107,49 @@ footer { border-top: 1px solid var(--line); background: var(--bar); }
 footer .in { max-width: 1180px; margin: 0 auto; padding: 18px 20px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 footer .mode { background: var(--amber); color: #000; font-weight: 800; padding: 0 8px; }
 
+
+/* ── 動畫：只在支援且沒有「減少動態效果」時由 JS 加上 .anim ── */
+#prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--amber); transform: scaleX(0);
+  transform-origin: 0 50%; box-shadow: 0 0 8px var(--amber); pointer-events: none; }
+nav a.on { background: #000; color: var(--amber); box-shadow: inset 0 -2px 0 var(--amber); }
+.tilt { perspective: 1600px; }
+.tilt img { transform-origin: 50% 0; will-change: transform; }
+
+.anim .hero > img { animation: focus 1s cubic-bezier(.2,.8,.2,1) both; }
+.anim .hero > div > * { animation: up .8s cubic-bezier(.2,.7,.2,1) both; }
+.anim .hero h1 { animation-delay: .15s; } .anim .hero .tag { animation-delay: .3s; }
+.anim .hero .sub { animation-delay: .42s; } .anim .hero .cta { animation-delay: .55s; }
+@keyframes focus { from { opacity: 0; transform: scale(1.5) rotate(-12deg); filter: blur(8px); } }
+@keyframes up { from { opacity: 0; transform: translateY(18px); } }
+
+.anim .rv { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .8s cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--d, 0ms); }
+.anim .rv.in { opacity: 1; transform: none; }
+.anim .feats li.rv { transform: translateX(-18px); }
+.anim .feats li.rv.in { transform: none; }
+.anim .cats li { opacity: 0; transform: scale(.6); transition: opacity .35s, transform .45s cubic-bezier(.3,1.6,.5,1);
+  transition-delay: var(--d, 0ms); }
+.anim .cats.in li { opacity: 1; transform: none; }
+.anim ol.steps li::before { transition: background .3s, box-shadow .3s; transition-delay: var(--d, 0ms); background: var(--faint); }
+.anim ol.steps li.in::before { background: var(--yellow); box-shadow: 0 0 14px rgba(255,224,102,.55); }
+
+/* 面板標題打字 */
+.panel > h2 .k { display: inline-block; width: .55em; height: 1em; background: var(--amber); vertical-align: -2px; margin-left: 2px;
+  animation: blink 1s steps(1) infinite; }
+
+/* 截圖：CRT 由上往下掃描顯示 */
+.scan { position: relative; }
+.anim .scan img { clip-path: inset(0 0 100% 0); transition: clip-path 1.3s cubic-bezier(.65,.05,.35,1); }
+.anim .scan.in img { clip-path: inset(0 0 0 0); }
+.scan::after { content: ""; position: absolute; left: -1px; right: -1px; top: 0; height: 2px; background: var(--amber);
+  box-shadow: 0 0 22px 6px rgba(255,160,40,.55); opacity: 0; pointer-events: none; }
+.anim .scan.in::after { animation: scanline 1.3s cubic-bezier(.65,.05,.35,1) forwards; }
+@keyframes scanline { 0% { top: 0; opacity: 1; } 92% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+.anim .scan.in img { animation: flicker .5s 1.25s steps(2) 1; }
+@keyframes flicker { 50% { filter: brightness(1.6); } }
+
+.stats b { font-variant-numeric: tabular-nums; }
+
 @media (max-width: 760px) {
   body { font-size: 14px; }
   nav { display: none; }
@@ -127,6 +170,7 @@ footer .mode { background: var(--amber); color: #000; font-weight: 800; padding:
     </nav>
     <a class="gh" href="https://github.com/yPin9/quidnunc">GitHub ↗</a>
   </div>
+  <div id="prog" aria-hidden="true"></div>
 </header>
 
 <main id="top">
@@ -144,7 +188,7 @@ footer .mode { background: var(--amber); color: #000; font-weight: 800; padding:
     </div>
   </section>
 
-  <figure>
+  <figure class="tilt">
     <img class="shot" src="images/demo.png" alt="Quidnunc 首頁：依報導媒體數排序的新聞事件列表" width="2880" height="1800">
   </figure>
 
@@ -232,5 +276,86 @@ footer .mode { background: var(--amber); color: #000; font-weight: 800; padding:
     <span>新聞內容的著作權屬於各媒體；本程式只抓取公開的 RSS，並連回原文</span>
   </div>
 </footer>
+<script>
+(() => {
+  const doc = document.documentElement;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prog = document.getElementById("prog");
+  const tilt = document.querySelector(".tilt img");
+  const links = [...document.querySelectorAll("nav a")];
+  const secs = links.map((a) => document.querySelector(a.getAttribute("href")));
+  let busy = false;
+  function frame() {
+    busy = false;
+    const max = doc.scrollHeight - innerHeight;
+    prog.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+    let cur = -1;  // 目前所在的段落，對應頂列功能鍵
+    secs.forEach((s, i) => { if (s && s.getBoundingClientRect().top < innerHeight * 0.35) cur = i; });
+    if (max > 0 && scrollY >= max - 4) cur = secs.length - 1;  // 捲到底：最後一段
+    links.forEach((a, i) => a.classList.toggle("on", i === cur));
+    if (tilt && !reduce) {  // 首頁截圖：往下滑時從傾斜慢慢放平
+      const r = tilt.getBoundingClientRect();
+      const t = Math.min(1, Math.max(0, (r.top - innerHeight * 0.12) / (innerHeight * 0.55)));
+      tilt.style.transform = `rotateX(${(t * 18).toFixed(2)}deg) scale(${(0.92 + 0.08 * (1 - t)).toFixed(4)})`;
+    }
+  }
+  const tick = () => { if (!busy) { busy = true; requestAnimationFrame(frame); } };
+  addEventListener("scroll", tick, { passive: true });
+  addEventListener("resize", tick);
+  frame();
+  if (reduce || !("IntersectionObserver" in window)) return;
+  doc.classList.add("anim");
+
+  const hooks = new Map();
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in"); io.unobserve(e.target);
+    const f = hooks.get(e.target); if (f) f();
+  }), { rootMargin: "0px 0px -10% 0px", threshold: 0.12 });
+  const watch = (el, f) => { if (f) hooks.set(el, f); io.observe(el); };
+  const stagger = (sel, ms, cls = "rv") => document.querySelectorAll(sel).forEach((el, i) => {
+    if (cls) el.classList.add(cls);
+    el.style.setProperty("--d", (i % 12) * ms + "ms");
+  });
+
+  // 面板標題：打字機
+  document.querySelectorAll(".panel > h2").forEach((h) => {
+    const text = h.textContent; h.setAttribute("aria-label", text); h.textContent = "";
+    const k = document.createElement("span"); k.className = "k"; h.append(k);
+    watch(h.parentElement, () => {
+      let i = 0;
+      const step = () => { k.before(text[i++]); if (i < text.length) setTimeout(step, 90); else setTimeout(() => k.remove(), 900); };
+      setTimeout(step, 150);
+    });
+  });
+
+  // 數字：從 0 跳到目標；「0 廣告」從 99 倒數
+  document.querySelectorAll(".stats div").forEach((d, i) => {
+    d.classList.add("rv"); d.style.setProperty("--d", i * 110 + "ms");
+    const b = d.querySelector("b"), to = +b.textContent, from = to === 0 ? 99 : 0;
+    b.textContent = from;
+    watch(d, () => {
+      const t0 = performance.now() + i * 110, dur = 1300;
+      const run = (now) => {
+        const p = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - p, 3);
+        b.textContent = Math.round(from + (to - from) * e);
+        if (p < 1) requestAnimationFrame(run);
+      };
+      requestAnimationFrame(run);
+    });
+  });
+
+  stagger(".feats li", 70); document.querySelectorAll(".feats li").forEach((el) => watch(el));
+  stagger(".cats li", 30, ""); watch(document.querySelector(".cats"));
+  stagger("ol.steps li", 160); document.querySelectorAll("ol.steps li").forEach((el) => watch(el));
+  document.querySelectorAll(".gallery figcaption, .note, #install pre").forEach((el) => { el.classList.add("rv"); watch(el); });
+
+  // 截圖：包一層，像 CRT 一樣由上往下掃描顯示
+  document.querySelectorAll(".gallery img").forEach((img) => {
+    const w = document.createElement("div"); w.className = "scan";
+    img.before(w); w.append(img); watch(w);
+  });
+})();
+</script>
 </body>
 </html>
