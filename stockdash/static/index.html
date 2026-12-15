@@ -499,7 +499,12 @@ $("list").addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
   const li = btn.closest("li"); const act = btn.dataset.act;
   if (act === "close") { toggleReader(li); return; }
-  if (act === "other") { showArticle(btn.closest(".box"), btn.dataset.url); return; }
+  if (act === "other") {
+    const box = btn.closest(".box");
+    showArticle(box, btn.dataset.url);
+    if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ behavior: "smooth", block: "start" });  // 已往下捲時回到文章開頭
+    return;
+  }
   try {
     if (act === "expand") {
       const box = li.querySelector(".sources");
