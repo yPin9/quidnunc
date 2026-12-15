@@ -1,7 +1,7 @@
 [project]
 name = "stockdash"
 version = "0.1.0"
-description = "個人看盤儀表板：台美股產業選股表、即時報價、產業新聞"
+description = "全向新聞：個人用、無廣告、不用 AI 的新聞平台"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -9,11 +9,9 @@ dependencies = [
     "feedparser>=6.0.14",
     "googlenewsdecoder>=0.2.2",
     "lxml>=6.1.3",
-    "pandas>=3.1.1",
     "requests>=2.34.2",
     "trafilatura>=2.4.0",
     "uvicorn[standard]>=0.54.0",
-    "yfinance>=1.8.0",
 ]
 
 [dependency-groups]
