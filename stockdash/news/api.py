@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from stockdash import db
-from stockdash.news import CATEGORIES, reader, store, update
+from stockdash.news import CATEGORIES, reader, rules, store, update
 
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
@@ -53,9 +53,11 @@ Tab = Literal["hot", "new", "best"]
 
 
 def _filters(tab: Tab, category: str | None, topic: str | None, q: str | None,
-             unread: bool = False) -> tuple[str, list]:
-    """列表與「全部標為已讀」共用的篩選條件。"""
-    where, params = ["1=1"], []
+             unread: bool = False, follow: bool = False) -> tuple[str, list]:
+    """列表與「全部標為已讀」共用的篩選條件。被屏蔽的事件一律不列。"""
+    where, params = ["e.muted = 0"], []
+    if follow:
+        where.append("e.followed != ''")
     if category:
         where.append("('|' || coalesce(e.categories, e.category) || '|') like ? escape '\\'")
         params.append(f"%|{_like(category)}|%")
@@ -81,12 +83,13 @@ def news(
     topic: str | None = None,
     q: str | None = None,
     unread: bool = False,
+    follow: bool = False,
     since_id: int | None = None,
     page: int = Query(1, ge=1),
     per_page: int = Query(30, ge=1, le=100),
 ):
     """unread=true 只列未讀；since_id 給上次造訪時最大的事件編號，回傳其後新出現的事件數。"""
-    sql_where, params = _filters(tab, category, topic, q, unread)
+    sql_where, params = _filters(tab, category, topic, q, unread, follow)
     order = {
         "hot": "e.score_hot desc",
         "new": "e.last_seen desc",
@@ -115,6 +118,7 @@ def news(
         r["starred"], r["later"] = "star" in kinds, "later" in kinds
         r["read"] = bool(r["read"])
     return {"tab": tab, "category": category, "topic": topic, "q": q, "unread": unread,
+            "follow": follow,
             "page": page, "per_page": per_page, "total": total, "new_count": new_count,
             "computed_at": computed, "items": rows}
 
@@ -137,16 +141,58 @@ class ReadAllIn(BaseModel):
     category: str | None = None
     topic: str | None = None
     q: str | None = None
+    follow: bool = False
 
 
 @router.post("/read/all")
 def read_all(f: ReadAllIn):
     """把目前篩選條件下的事件全部標為已讀。"""
-    sql_where, params = _filters(f.tab, f.category, f.topic, f.q, unread=True)
+    sql_where, params = _filters(f.tab, f.category, f.topic, f.q, unread=True, follow=f.follow)
     with closing(_con()) as con:
         ids = [r[0] for r in con.execute(f"select e.id from events e where {sql_where}", params)]
         store.mark_read(con, ids)
     return {"ok": True, "n": len(ids)}
+
+
+class RuleIn(BaseModel):
+    kind: Literal["follow", "mute"]
+    target: Literal["keyword", "source", "category"]
+    value: str
+
+
+def _rules_state(con) -> dict:
+    counts = con.execute(
+        "select sum(muted), sum(followed != ''), sum(followed != '' and muted = 0 and not exists "
+        "(select 1 from event_reads r where r.event_id = events.id)) from events").fetchone()
+    return {"rules": rules.list_rules(con), "muted": counts[0] or 0, "followed": counts[1] or 0,
+            "followed_unread": counts[2] or 0}
+
+
+@router.get("/rules")
+def get_rules():
+    """追蹤與屏蔽規則，以及目前被屏蔽、被追蹤的事件數。"""
+    with closing(_con()) as con:
+        return _rules_state(con)
+
+
+@router.post("/rules")
+def add_rule(item: RuleIn):
+    with closing(_con()) as con:
+        try:
+            rules.add_rule(con, item.kind, item.target, item.value)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        rules.apply(con)
+        return _rules_state(con)
+
+
+@router.delete("/rules/{rule_id}")
+def delete_rule(rule_id: int):
+    with closing(_con()) as con:
+        if not rules.delete_rule(con, rule_id):
+            raise HTTPException(404, "沒有這條規則")
+        rules.apply(con)
+        return _rules_state(con)
 
 
 @router.post("/visit")
@@ -177,8 +223,8 @@ def categories():
     """最近 48 小時各大類、主題的事件數。"""
     since = _ago(CATEGORY_HOURS)
     with closing(_con()) as con:
-        rows = con.execute("select categories, topics from events where last_seen >= ?",
-                           (since,)).fetchall()
+        rows = con.execute("select categories, topics from events "
+                           "where last_seen >= ? and muted = 0", (since,)).fetchall()
     cats = {c: {"count": 0, "topics": {}} for c in CATEGORIES}
     for cs, ts in rows:
         for c in (cs or "").split("|"):

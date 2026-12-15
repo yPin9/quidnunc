@@ -165,7 +165,8 @@ body::after { content: "j/k 上下   o 開啟   m 已讀/未讀   u 只看未讀
   .brand, nav.tabs a { height: 34px; }
   #dateline, #refmsg { display: none; }
   .tools { flex-basis: 100%; height: 34px; }
-  #q { flex: 1; width: auto; }
+  #q { flex: 1; width: auto; min-width: 0; }
+  .tools .btn { padding: 0 9px; white-space: nowrap; }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 6px 6px; }
   aside { position: relative; top: 0; min-width: 0; }
   aside .group { display: flex; overflow-x: auto; white-space: nowrap; }
@@ -173,3 +174,25 @@ body::after { content: "j/k 上下   o 開啟   m 已讀/未讀   u 只看未讀
   ol.list li { grid-template-columns: 4ch minmax(0, 1fr); padding: 7px 8px 7px 0; }
   body::after { content: "j/k  o  m  u  x  s  /"; }
 }
+
+/* ── 追蹤標籤與規則頁 ── */
+.followtag { display: inline-block; margin-right: 8px; padding: 0 5px; border: 1px solid var(--yellow); color: var(--yellow);
+  font-size: 11px; font-weight: 700; line-height: 15px; vertical-align: 1px; }
+.followtag::before { content: "◆ "; }
+aside a[data-follow] .n { color: var(--yellow); }
+aside a[data-follow].on .n { color: #000; }
+.rules { padding: 6px 16px 10px; }
+.rules form { display: flex; gap: 8px; margin: 4px 0 10px; }
+.rules select, .rules input { height: 30px; background: #000; color: var(--amber); border: 1px solid #3a3a3a; font: inherit; padding: 0 8px; }
+.rules input { flex: 1; max-width: 420px; }
+.rules select:focus, .rules input:focus { outline: none; border-color: var(--amber); }
+.rules .btn { border: 1px solid #3a3a3a; color: var(--green); }
+.rules .note { color: var(--muted); font-size: 12px; margin-bottom: 12px; max-width: 90ch; }
+.rgroup { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.rhead { color: var(--amber); font-weight: 700; margin-bottom: 4px; display: flex; gap: 10px; }
+.rhead .n { color: var(--faint); font-weight: 400; }
+.rule { display: flex; gap: 16px; padding: 2px 0 2px 12px; }
+.rule span { min-width: 24ch; }
+.rule .act { color: var(--red); }
+.rgroup .note { padding-left: 12px; margin: 0; color: var(--faint); }
+@media (max-width: 760px) { .rules form { flex-wrap: wrap; } .rules input { flex-basis: 100%; max-width: none; } }

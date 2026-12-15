@@ -42,7 +42,9 @@ create table if not exists events (
     hn_comments   integer,
     score_hot     real,
     score_best    real,
-    computed_at   text not null
+    computed_at   text not null,
+    muted         integer not null default 0,  -- 被屏蔽規則隱藏（rules.apply 寫入）
+    followed      text not null default ''     -- 命中的追蹤關鍵字，以 | 分隔
 );
 create index if not exists idx_events_hot on events(score_hot);
 -- 事件合併後被吸收的舊編號 → 現在的編號（舊連結、已讀與追蹤狀態用來找到新事件）
@@ -63,6 +65,15 @@ create table if not exists saved (
 create table if not exists event_reads (
     event_id integer primary key,
     read_at  text not null
+);
+-- 追蹤與屏蔽規則（見 rules.py）
+create table if not exists rules (
+    id         integer primary key,
+    kind       text not null,     -- follow / mute
+    target     text not null,     -- keyword / source / category
+    value      text not null,
+    created_at text not null,
+    unique (kind, target, value)
 );
 -- 少量設定值，例如上次造訪時最大的事件編號
 create table if not exists meta (
@@ -91,6 +102,11 @@ def init(con: sqlite3.Connection) -> None:
         con.execute("drop index if exists idx_events_hot")
         con.execute("alter table events rename to events_old")
     con.executescript(NEWS_SCHEMA)
+    have = {r[1] for r in con.execute("pragma table_info(events)")}
+    for col, decl in (("muted", "integer not null default 0"),
+                      ("followed", "text not null default ''")):
+        if col not in have:  # 先前版本建立的 events 沒有這兩欄
+            con.execute(f"alter table events add column {col} {decl}")
     if migrate:
         old_cols = [r[1] for r in con.execute("pragma table_info(events_old)")]
         cols = ", ".join(c for c in ("id",) + EVENT_COLS if c in old_cols)

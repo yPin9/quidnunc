@@ -16,7 +16,7 @@ if (-not $uv) {
     exit 1
 }
 # 由 python 自己以 UTF-8 寫紀錄檔（經過 PowerShell 管線會被當成 cp950 而變亂碼）
-& $uv run --quiet python -W ignore -m stockdash.news.update --log $log
+& $uv run --quiet python -W ignore -m stockdash.news.update --log $log --notify
 $code = $LASTEXITCODE
 Add-Content -Encoding utf8 $log "結束代碼 $code"
 exit $code

@@ -28,7 +28,9 @@
     <div class="group" id="cats"></div>
     <h3>我的</h3>
     <div class="group">
+      <a data-follow="1">追蹤<span class="n" id="followN"></span></a>
       <a data-view="star">收藏</a><a data-view="later">稍後閱讀</a>
+      <a data-view="rules">追蹤與屏蔽規則</a>
     </div>
   </aside>
   <main>
@@ -39,7 +41,7 @@
   </main>
 </div>
 <script>
-const S = { tab: "hot", category: "", topic: "", q: "", view: "", page: 1, cats: [], unread: false, since: null, newCount: 0 };
+const S = { tab: "hot", category: "", topic: "", q: "", view: "", page: 1, cats: [], unread: false, since: null, newCount: 0, follow: false, rules: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
@@ -72,13 +74,14 @@ function renderCats() {
     return `<a data-cat="${esc(c.category)}" class="${on && !S.topic ? "on" : ""}">${esc(c.category)}<span class="n">${c.count}</span></a>${topics}`;
   }).join("");
   document.querySelectorAll("aside [data-view]").forEach((a) => a.classList.toggle("on", a.dataset.view === S.view));
+  document.querySelector("aside [data-follow]").classList.toggle("on", S.follow && !S.view);
   document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", !S.view && a.dataset.tab === S.tab));
 }
 
 function crumb() {
-  if (S.view) return S.view === "star" ? "收藏" : "稍後閱讀";
+  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則" }[S.view];
   const tab = { hot: "熱門", new: "最新", best: "精選（72 小時內報導家數最多）" }[S.tab];
-  const parts = [tab];
+  const parts = S.follow ? ["追蹤", tab] : [tab];
   if (S.category) parts.push(S.category);
   if (S.topic) parts.push(S.topic.split("›")[1]);
   if (S.q) parts.push(`搜尋「${S.q}」`);
@@ -93,11 +96,13 @@ function row(e, i) {
   const hn = e.hn_points ? `<span class="hn">▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
   const outlets = (e.outlets || "").split("|").filter(Boolean);
   const read = e.read ? " read" : "";
+  const follows = (e.followed || "").split("|").filter(Boolean)
+    .map((k) => `<span class="followtag" title="命中追蹤關鍵字">${esc(k)}</span>`).join("");
   const isNew = S.since !== null && e.id > S.since ? '<span class="newtag" title="上次來之後才出現">NEW</span>' : "";
   return `<li class="${e.read ? "is-read" : ""}" data-id="${e.id}" data-n="${e.n_articles}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
     <span class="rank">${i}.</span>
     <div>
-      <a class="title${read}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${isNew}${esc(e.title)}</a>
+      <a class="title${read}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${isNew}${follows}${esc(e.title)}</a>
       <div class="meta">
         <span class="chip" data-cat="${esc(e.category)}">${esc(topic ? topic.replace("›", " › ") : e.category)}</span>
         <span class="src"><b>${e.n_sources}</b> 家媒體</span>
@@ -125,6 +130,11 @@ async function loadList(append) {
   $("crumb").textContent = crumb();
   $("msg").innerHTML = "";
   try {
+    if (S.view === "rules") {
+      $("list").innerHTML = ""; $("more").innerHTML = ""; $("updated").textContent = "";
+      await renderRules();
+      return;
+    }
     if (S.view) {
       const j = await api(`/api/saved?kind=${S.view}`);
       if (my !== reqSeq) return;
@@ -138,6 +148,7 @@ async function loadList(append) {
     if (S.topic) p.set("topic", S.topic);
     if (S.q) p.set("q", S.q);
     if (S.unread) p.set("unread", "true");
+    if (S.follow) p.set("follow", "true");
     if (S.since !== null) p.set("since_id", S.since);
     const j = await api(`/api/news?${p}`);
     if (my !== reqSeq) return;
@@ -148,7 +159,8 @@ async function loadList(append) {
     $("crumb").textContent = crumb();
     $("updated").textContent = j.computed_at ? `更新於 ${ago(j.computed_at)}` : "";
     $("more").innerHTML = start + j.items.length < j.total ? '<button id="moreBtn">載入更多</button>' : "";
-    if (!j.total) $("msg").innerHTML = `<div class="empty">${S.unread ? "這裡都讀完了" : "沒有符合的新聞"}</div>`;
+    if (!j.total) $("msg").innerHTML = `<div class="empty">${S.follow && !S.rules?.rules.some((r) => r.kind === "follow")
+      ? "還沒有追蹤關鍵字：到「追蹤與屏蔽規則」新增" : S.unread ? "這裡都讀完了" : "沒有符合的新聞"}</div>`;
   } catch (e) {
     if (my !== reqSeq) return;
     if (!append) $("list").innerHTML = "";
@@ -171,11 +183,12 @@ function go(patch) {
 $("tabs").addEventListener("click", (e) => { const t = e.target.dataset.tab; if (t) go({ tab: t, view: "" }); });
 document.querySelector("aside").addEventListener("click", (e) => {
   const a = e.target.closest("a"); if (!a || a.getAttribute("href")) return;
-  if (a.dataset.view) go({ view: a.dataset.view });
+  if (a.dataset.follow) go({ follow: !S.follow || !!S.view, view: "" });
+  else if (a.dataset.view) go({ view: a.dataset.view });
   else if (a.dataset.topic) go({ topic: S.topic === a.dataset.topic ? "" : a.dataset.topic, view: "" });
   else if (a.dataset.cat) go({ category: S.category === a.dataset.cat && !S.topic ? "" : a.dataset.cat, topic: "", view: "" });
 });
-$("home").addEventListener("click", (e) => { e.preventDefault(); $("q").value = ""; go({ tab: "hot", category: "", topic: "", q: "", view: "" }); });
+$("home").addEventListener("click", (e) => { e.preventDefault(); $("q").value = ""; go({ tab: "hot", category: "", topic: "", q: "", view: "", follow: false }); });
 let qTimer;
 $("q").addEventListener("input", (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => go({ q: e.target.value.trim(), view: "" }), 300); });
 $("more").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { S.page += 1; loadList(true); } });
@@ -200,12 +213,64 @@ async function readAll() {
   if (!confirm(`把「${crumb()}」的新聞全部標為已讀？`)) return;
   try {
     const r = await api("/api/read/all", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tab: S.tab, category: S.category || null, topic: S.topic || null, q: S.q || null }) });
+      body: JSON.stringify({ tab: S.tab, category: S.category || null, topic: S.topic || null, q: S.q || null, follow: S.follow }) });
     $("refmsg").classList.remove("err"); $("refmsg").textContent = `已標記 ${r.n} 則為已讀`;
     loadList(false);
   } catch (e) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(e.message)}</div>`; }
 }
 $("unreadBtn").addEventListener("click", toggleUnread);
+
+// ── 追蹤與屏蔽規則 ──
+const RULE_TYPES = { "follow/keyword": "追蹤關鍵字", "mute/keyword": "屏蔽關鍵字", "mute/source": "屏蔽媒體", "mute/category": "屏蔽大類" };
+function showRuleCounts() {
+  const r = S.rules; if (!r) return;
+  $("followN").textContent = r.followed_unread ? r.followed_unread : "";
+}
+async function loadRules() {
+  try { S.rules = await api("/api/rules"); } catch (e) { S.rules = null; }
+  showRuleCounts();
+}
+async function renderRules() {
+  await loadRules();
+  const r = S.rules || { rules: [], muted: 0, followed: 0 };
+  const groups = Object.entries(RULE_TYPES).map(([k, name]) => {
+    const [kind, target] = k.split("/");
+    const items = r.rules.filter((x) => x.kind === kind && x.target === target);
+    return `<div class="rgroup"><div class="rhead">${name}<span class="n">${items.length}</span></div>` +
+      (items.length ? items.map((x) => `<div class="rule"><span>${esc(x.value)}</span>` +
+        `<button class="act" data-rule="${x.id}">刪除</button></div>`).join("") : '<div class="note">（無）</div>') + "</div>";
+  }).join("");
+  $("msg").innerHTML = `<div class="rules">
+    <form id="ruleForm">
+      <select id="ruleType">${Object.entries(RULE_TYPES).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>
+      <input id="ruleValue" placeholder="關鍵字，例如：台積電" list="ruleSuggest" autocomplete="off">
+      <datalist id="ruleSuggest"></datalist>
+      <button class="btn" type="submit">新增</button>
+    </form>
+    <div class="note">關鍵字比對事件內所有報導的標題（不分大小寫）。屏蔽媒體：報導全部來自被屏蔽媒體的事件才隱藏。
+      目前追蹤 ${r.followed} 個事件、屏蔽 ${r.muted} 個。</div>
+    ${groups}</div>`;
+  const suggest = () => {
+    const t = $("ruleType").value;
+    $("ruleValue").placeholder = { "mute/source": "媒體名稱，例如：Yahoo", "mute/category": "大類，例如：運動" }[t] || "關鍵字，例如：台積電";
+    $("ruleSuggest").innerHTML = t === "mute/category" ? S.cats.map((c) => `<option value="${esc(c.category)}">`).join("") : "";
+  };
+  $("ruleType").addEventListener("change", suggest); suggest();
+  $("ruleForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const [kind, target] = $("ruleType").value.split("/");
+    const value = $("ruleValue").value.trim(); if (!value) return;
+    try {
+      await api("/api/rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, target, value }) });
+      const keep = $("ruleType").value; await renderRules(); $("ruleType").value = keep; $("ruleType").dispatchEvent(new Event("change"));
+      loadCats();
+    } catch (err) { alert(`新增失敗：${err.message}`); }
+  });
+  $("msg").querySelectorAll("[data-rule]").forEach((b) => b.addEventListener("click", async () => {
+    await api(`/api/rules/${b.dataset.rule}`, { method: "DELETE" }).catch(() => {});
+    await renderRules(); loadCats();
+  }));
+}
 $("readAllBtn").addEventListener("click", readAll);
 
 async function showArticle(box, url) {
@@ -333,7 +398,7 @@ async function pollRefresh(wasBusy) {
   try { st = await api("/api/refresh"); } catch (e) { refTimer = setTimeout(() => pollRefresh(wasBusy), 4000); return; }
   const busy = showRefresh(st);
   if (busy) { refTimer = setTimeout(() => pollRefresh(true), 2000); return; }
-  if (wasBusy) { loadCats(); loadList(false); }
+  if (wasBusy) { loadCats(); loadRules(); loadList(false); }
 }
 $("refresh").addEventListener("click", async () => {
   try { showRefresh(await api("/api/refresh", { method: "POST" })); }
@@ -373,7 +438,7 @@ document.addEventListener("keydown", (e) => {
     { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
   S.unread = load("unread") === "1"; $("unreadBtn").classList.toggle("on", S.unread);
-  loadCats(); pollRefresh(false);
+  loadCats(); loadRules(); pollRefresh(false);
   api("/api/visit", { method: "POST" }).then((v) => { S.since = v.since_id; })
     .catch(() => {}).finally(() => loadList(false));
 })();

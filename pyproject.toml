@@ -27,6 +27,9 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.per-file-ignores]
+"stockdash/news/notify.py" = ["E501"]  # 內嵌的 PowerShell WinRT 型別名稱無法斷行
+
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]

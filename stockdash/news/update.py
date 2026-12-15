@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from stockdash import db
-from stockdash.news import cluster, fetch, hn, store
+from stockdash.news import cluster, fetch, hn, notify, rules, store
 from stockdash.news.classify import classify
 
 WINDOW_DAYS = 7
@@ -62,18 +62,18 @@ def update_lock(db_path: Path):
         lock.unlink(missing_ok=True)
 
 
-def run(db_path: str | None = None, hn_n: int = 60, say=print) -> int:
+def run(db_path: str | None = None, hn_n: int = 60, say=print, notify_follow: bool = False) -> int:
     """執行一次更新。say 接收每一行進度訊息（預設印到主控台；網頁按鈕用來收集結果）。"""
     path = Path(db_path) if db_path else db.default_path()
     try:
         with update_lock(path):
-            return _run(path, hn_n, say)
+            return _run(path, hn_n, say, notify_follow)
     except Busy as e:
         say(f"另一個更新正在執行（{e}），這次略過")
         return SKIPPED
 
 
-def _run(db_path: Path, hn_n: int, say=print) -> int:
+def _run(db_path: Path, hn_n: int, say=print, notify_follow: bool = False) -> int:
     say(f"── {datetime.now().astimezone().isoformat(timespec='seconds')} 開始更新")
     t0 = time.time()
     con = db.connect(db_path)
@@ -117,6 +117,14 @@ def _run(db_path: Path, hn_n: int, say=print) -> int:
     multi = sum(1 for ev, _ in events if ev["n_sources"] >= 2)
     say(f"最近 {WINDOW_DAYS} 天 {len(rows)} 則文章 → {n_events} 個事件"
           f"（{multi} 個有 2 家以上報導）")
+    stats = rules.apply(con)
+    if stats["muted"] or stats["followed"]:
+        say(f"規則：追蹤 {stats['followed']} 個事件、屏蔽 {stats['muted']} 個")
+    fresh = rules.new_followed(con, store.get_meta, store.set_meta)
+    if fresh:
+        say(f"新的追蹤事件 {len(fresh)} 則")
+        if notify_follow:
+            notify.toast(*notify.followed_message(fresh))
     say(f"完成，耗時 {time.time() - t0:.0f} 秒")
     return 0 if ok * 2 > len(log) else 1  # 成功來源要超過一半
 
@@ -128,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", help="資料庫路徑（預設 data/stockdash.db 或 STOCKDASH_DB）")
     ap.add_argument("--hn", type=int, default=60, help="Hacker News 抓前幾則（預設 60）")
     ap.add_argument("--log", help="輸出附加到這個檔案（UTF-8），排程使用")
+    ap.add_argument("--notify", action="store_true", help="有新的追蹤事件時跳出 Windows 通知")
     a = ap.parse_args(argv)
     code = _main(a)
     return 0 if code == SKIPPED else code  # 排程撞上別的更新不算失敗
@@ -135,11 +144,11 @@ def main(argv: list[str] | None = None) -> int:
 
 def _main(a) -> int:
     if not a.log:
-        return run(a.db, a.hn)
+        return run(a.db, a.hn, notify_follow=a.notify)
     with open(a.log, "a", encoding="utf-8") as f:
         sys.stdout = sys.stderr = f
         try:
-            return run(a.db, a.hn)
+            return run(a.db, a.hn, notify_follow=a.notify)
         except Exception as e:  # noqa: BLE001 — 排程沒有人看主控台，錯誤也要寫進紀錄
             print(f"更新失敗：{type(e).__name__}: {e}")
             return 1
