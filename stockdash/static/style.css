@@ -1,4 +1,4 @@
-/* Overlook 介面：參考 Bloomberg Terminal（黑底琥珀、功能鍵、密集表格）、btop（標題嵌在框線上的面板）、vim（狀態列、hjkl） */
+/* Argus 介面：參考 Bloomberg Terminal（黑底琥珀、功能鍵、密集表格）、btop（標題嵌在框線上的面板）、vim（狀態列、hjkl） */
 :root {
   --mono: "JetBrains Mono", "Noto Sans TC", Consolas, monospace;
   --bg: #000; --panel: #0b0b0b; --bar: #1a1a1a; --ink: #e8e6df; --muted: #9a978c; --faint: #5a5850; --line: #262626;

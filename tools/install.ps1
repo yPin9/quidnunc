@@ -1,4 +1,4 @@
-﻿# 一鍵安裝 Overlook（Windows）：裝 uv（如果沒有）→ 安裝套件與 Python → 抓第一次新聞 → 建立每 30 分鐘自動更新的排程。
+﻿# 一鍵安裝 Argus（Windows）：裝 uv（如果沒有）→ 安裝套件與 Python → 抓第一次新聞 → 建立每 30 分鐘自動更新的排程。
 # 不需要系統管理員權限。可重複執行；已安裝的部分會直接略過或更新。
 #   powershell -ExecutionPolicy Bypass -File tools\install.ps1             全部安裝
 #   powershell -ExecutionPolicy Bypass -File tools\install.ps1 -NoSchedule 不建立自動更新排程
@@ -38,4 +38,4 @@ if ($NoSchedule) {
     & (Join-Path $PSScriptRoot 'schedule_news.ps1') install -NoStart
 }
 
-Write-Host "`n安裝完成。雙擊 start.cmd 開啟 Overlook（http://localhost:8765）。" -ForegroundColor Green
+Write-Host "`n安裝完成。雙擊 start.cmd 開啟 Argus（http://localhost:8765）。" -ForegroundColor Green

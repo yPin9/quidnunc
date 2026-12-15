@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/icon.png" alt="Overlook" width="96">
+  <img src="docs/images/icon.png" alt="Argus" width="96">
 </p>
 
-<h1 align="center">Overlook</h1>
+<h1 align="center">Argus</h1>
 
 <p align="center">
   從 140 個新聞來源，一眼看遍 19 個領域正在發生的事
@@ -16,12 +16,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.png" alt="Overlook 首頁" width="860">
+  <img src="docs/images/demo.png" alt="Argus 首頁" width="860">
 </p>
 
 ---
 
-Overlook 是個人用的新聞總覽：**無廣告、不用 AI、資料只存在你自己的電腦。**
+Argus 是個人用的新聞總覽：**無廣告、不用 AI、資料只存在你自己的電腦。**
 
 - **一次看遍**：中央社、BBC、Guardian、Hacker News、Google News 等 140 個來源，中英文都有。
 - **同一件事只出現一次**：多家媒體報導的同一則新聞會合併成一個事件，展開就能比較各家寫法。

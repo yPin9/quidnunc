@@ -1,4 +1,4 @@
-﻿# 啟動 Overlook：開本機伺服器，準備好之後自動打開瀏覽器。關掉這個視窗（或按 Ctrl+C）就會停止。
+﻿# 啟動 Argus：開本機伺服器，準備好之後自動打開瀏覽器。關掉這個視窗（或按 Ctrl+C）就會停止。
 #   powershell -ExecutionPolicy Bypass -File tools\start.ps1 [-Port 8765] [-NoBrowser]
 param([int]$Port = 8765, [switch]$NoBrowser)
 
@@ -13,7 +13,7 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 $url = "http://localhost:$Port"
 $server = Start-Process uv -ArgumentList 'run', 'uvicorn', 'stockdash.app:app',
     '--port', $Port -NoNewWindow -PassThru
-Write-Host "Overlook 啟動中：$url （關閉視窗即停止）"
+Write-Host "Argus 啟動中：$url （關閉視窗即停止）"
 if (-not $NoBrowser) {
     foreach ($i in 1..60) {
         if ($server.HasExited) { break }

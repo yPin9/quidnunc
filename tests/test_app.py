@@ -12,7 +12,7 @@ def test_index_served():
     from stockdash.app import app
 
     r = TestClient(app).get("/")
-    assert r.status_code == 200 and "<title>Overlook</title>" in r.text
+    assert r.status_code == 200 and "<title>Argus</title>" in r.text
 
 
 def test_stocks_page_removed():

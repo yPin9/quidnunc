@@ -1,1 +1,1 @@
-"""stockdash: Overlook（個人用、無廣告、不用 AI 的新聞平台）。"""
+"""stockdash: Argus（個人用、無廣告、不用 AI 的新聞平台）。"""
