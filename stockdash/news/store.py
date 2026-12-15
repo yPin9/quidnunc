@@ -59,6 +59,16 @@ create table if not exists saved (
     saved_at text not null,
     primary key (url, kind)
 );
+-- 已讀：以事件編號為鍵（編號固定；合併時隨別名移到新事件）
+create table if not exists event_reads (
+    event_id integer primary key,
+    read_at  text not null
+);
+-- 少量設定值，例如上次造訪時最大的事件編號
+create table if not exists meta (
+    key   text primary key,
+    value text
+);
 create table if not exists news_fetch_log (
     feed   text,
     ok     integer,
@@ -77,11 +87,15 @@ ARTICLE_COLS = (
 def init(con: sqlite3.Connection) -> None:
     row = con.execute("select sql from sqlite_master where name='events'").fetchone()
     migrate = bool(row) and "autoincrement" not in row[0].lower()
-    if migrate:  # 舊版 events 沒有 autoincrement；事件每次更新都會重算，直接重建即可
-        con.execute("drop table events")
+    if migrate:  # 舊版 events 沒有 autoincrement：換成新表並保留原有事件與編號
+        con.execute("drop index if exists idx_events_hot")
+        con.execute("alter table events rename to events_old")
     con.executescript(NEWS_SCHEMA)
     if migrate:
-        con.execute("update articles set event_id=null")
+        old_cols = [r[1] for r in con.execute("pragma table_info(events_old)")]
+        cols = ", ".join(c for c in ("id",) + EVENT_COLS if c in old_cols)
+        con.execute(f"insert into events ({cols}) select {cols} from events_old")
+        con.execute("drop table events_old")
         con.commit()
 
 
@@ -164,6 +178,11 @@ def replace_events(con: sqlite3.Connection, events: list[tuple[dict, list[int]]]
     con.executemany("insert or replace into event_alias values (?, ?, ?)", alias)
     # 之前指向被併掉編號的別名，改指到最新位置
     con.executemany("update event_alias set new_id=? where new_id=?", [(n, o) for o, n, _ in alias])
+    # 已讀狀態跟著移到合併後的事件
+    for oid, nid, _ in alias:
+        con.execute("insert or ignore into event_reads select ?, read_at from event_reads "
+                    "where event_id=?", (nid, oid))
+        con.execute("delete from event_reads where event_id=?", (oid,))
     con.commit()
     return len(events)
 
@@ -172,3 +191,24 @@ def resolve_event(con: sqlite3.Connection, event_id: int) -> int:
     """舊編號（被合併掉的事件）→ 現在的編號；本來就存在的編號原樣回傳。"""
     row = con.execute("select new_id from event_alias where old_id=?", (event_id,)).fetchone()
     return row[0] if row else event_id
+
+
+def mark_read(con: sqlite3.Connection, event_ids: list[int], read: bool = True) -> int:
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    if read:
+        con.executemany("insert or ignore into event_reads values (?, ?)",
+                        [(i, now) for i in event_ids])
+    else:
+        con.executemany("delete from event_reads where event_id=?", [(i,) for i in event_ids])
+    con.commit()
+    return len(event_ids)
+
+
+def get_meta(con: sqlite3.Connection, key: str) -> str | None:
+    row = con.execute("select value from meta where key=?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_meta(con: sqlite3.Connection, key: str, value: str) -> None:
+    con.execute("insert or replace into meta values (?, ?)", (key, value))
+    con.commit()

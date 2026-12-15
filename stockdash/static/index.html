@@ -17,6 +17,8 @@
   <div class="tools">
     <input id="q" type="search" placeholder="搜尋新聞" aria-label="搜尋">
     <span id="refmsg" aria-live="polite"></span>
+    <button id="unreadBtn" class="btn" title="只顯示未讀（u）">未讀</button>
+    <button id="readAllBtn" class="btn" title="把目前列表全部標為已讀（x）">全標已讀</button>
     <button id="refresh" class="btn" title="立刻抓一次所有來源（約 1 分鐘）">⟳ 更新</button>
   </div>
 </div></header>
@@ -37,7 +39,7 @@
   </main>
 </div>
 <script>
-const S = { tab: "hot", category: "", topic: "", q: "", view: "", page: 1, cats: [] };
+const S = { tab: "hot", category: "", topic: "", q: "", view: "", page: 1, cats: [], unread: false, since: null, newCount: 0 };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "#";
@@ -80,18 +82,22 @@ function crumb() {
   if (S.category) parts.push(S.category);
   if (S.topic) parts.push(S.topic.split("›")[1]);
   if (S.q) parts.push(`搜尋「${S.q}」`);
-  return parts.join(" › ");
+  let s = parts.join(" › ");
+  if (S.unread) s += " · 只看未讀";
+  if (S.newCount) s += ` · ${S.newCount} 則新事件`;
+  return s;
 }
 
 function row(e, i) {
   const topic = (e.topics || "").split("|").find((t) => t.startsWith(e.category + "›"));
   const hn = e.hn_points ? `<span class="hn">▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
   const outlets = (e.outlets || "").split("|").filter(Boolean);
-  const read = readSet().has(e.url) ? " read" : "";
-  return `<li data-id="${e.id}" data-n="${e.n_articles}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
+  const read = e.read ? " read" : "";
+  const isNew = S.since !== null && e.id > S.since ? '<span class="newtag" title="上次來之後才出現">NEW</span>' : "";
+  return `<li class="${e.read ? "is-read" : ""}" data-id="${e.id}" data-n="${e.n_articles}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
     <span class="rank">${i}.</span>
     <div>
-      <a class="title${read}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+      <a class="title${read}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${isNew}${esc(e.title)}</a>
       <div class="meta">
         <span class="chip" data-cat="${esc(e.category)}">${esc(topic ? topic.replace("›", " › ") : e.category)}</span>
         <span class="src"><b>${e.n_sources}</b> 家媒體</span>
@@ -131,14 +137,18 @@ async function loadList(append) {
     if (S.category) p.set("category", S.category);
     if (S.topic) p.set("topic", S.topic);
     if (S.q) p.set("q", S.q);
+    if (S.unread) p.set("unread", "true");
+    if (S.since !== null) p.set("since_id", S.since);
     const j = await api(`/api/news?${p}`);
     if (my !== reqSeq) return;
     const start = (S.page - 1) * 30;
     const html = j.items.map((e, i) => row(e, start + i + 1)).join("");
     $("list").innerHTML = append ? $("list").innerHTML + html : html;
+    S.newCount = j.new_count || 0;
+    $("crumb").textContent = crumb();
     $("updated").textContent = j.computed_at ? `更新於 ${ago(j.computed_at)}` : "";
     $("more").innerHTML = start + j.items.length < j.total ? '<button id="moreBtn">載入更多</button>' : "";
-    if (!j.total) $("msg").innerHTML = '<div class="empty">沒有符合的新聞</div>';
+    if (!j.total) $("msg").innerHTML = `<div class="empty">${S.unread ? "這裡都讀完了" : "沒有符合的新聞"}</div>`;
   } catch (e) {
     if (my !== reqSeq) return;
     if (!append) $("list").innerHTML = "";
@@ -172,12 +182,31 @@ $("more").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { S.
 
 
 // ── 頁內閱讀 ──────────────────────────────────────────
-const READ_KEY = "news.read";
-function readSet() { try { return new Set(JSON.parse(localStorage.getItem(READ_KEY) || "[]")); } catch (e) { return new Set(); } }
-function markRead(url) {
-  const s = readSet(); s.add(url);
-  try { localStorage.setItem(READ_KEY, JSON.stringify([...s].slice(-2000))); } catch (e) {}
+// 已讀存在伺服器（以事件編號為鍵）；收藏頁的項目沒有事件編號就不記
+function setRead(li, read) {
+  if (!li.dataset.id) return;
+  li.classList.toggle("is-read", read);
+  li.querySelector(".title").classList.toggle("read", read);
+  api("/api/read", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids: [Number(li.dataset.id)], read }) }).catch(() => {});
 }
+function toggleUnread() {
+  S.unread = !S.unread; store("unread", S.unread ? "1" : "");
+  $("unreadBtn").classList.toggle("on", S.unread);
+  go({});
+}
+async function readAll() {
+  if (S.view) return;
+  if (!confirm(`把「${crumb()}」的新聞全部標為已讀？`)) return;
+  try {
+    const r = await api("/api/read/all", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tab: S.tab, category: S.category || null, topic: S.topic || null, q: S.q || null }) });
+    $("refmsg").classList.remove("err"); $("refmsg").textContent = `已標記 ${r.n} 則為已讀`;
+    loadList(false);
+  } catch (e) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(e.message)}</div>`; }
+}
+$("unreadBtn").addEventListener("click", toggleUnread);
+$("readAllBtn").addEventListener("click", readAll);
 
 async function showArticle(box, url) {
   const body = box.querySelector(".content");
@@ -214,8 +243,7 @@ async function toggleReader(li) {
     '<button class="close" data-act="close">▲ 收合</button></div></div>';
   li.lastElementChild.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add("open"));
-  li.querySelector(".title").classList.add("read");
-  markRead(url);
+  setRead(li, true);
   const box = wrap.querySelector(".box");
   if (li.dataset.id && Number(li.dataset.n) > 1) {
     api(`/api/news/${li.dataset.id}`).then((d) => {
@@ -334,6 +362,9 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "k") selectRow(sel - 1);
   else if ((e.key === "o" || e.key === "Enter") && cur) toggleReader(cur);
   else if (e.key === "s" && cur) cur.querySelector('[data-act="star"]')?.click();
+  else if (e.key === "m" && cur) setRead(cur, !cur.classList.contains("is-read"));
+  else if (e.key === "u") toggleUnread();
+  else if (e.key === "x") readAll();
   else if (["1", "2", "3"].includes(e.key)) go({ tab: ["hot", "new", "best"][+e.key - 1], view: "" });
 });
 
@@ -341,7 +372,10 @@ document.addEventListener("keydown", (e) => {
   $("dateline").textContent = new Date().toLocaleDateString("zh-TW",
     { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
-  loadCats(); loadList(false); pollRefresh(false);
+  S.unread = load("unread") === "1"; $("unreadBtn").classList.toggle("on", S.unread);
+  loadCats(); pollRefresh(false);
+  api("/api/visit", { method: "POST" }).then((v) => { S.since = v.since_id; })
+    .catch(() => {}).finally(() => loadList(false));
 })();
 </script>
 </body>

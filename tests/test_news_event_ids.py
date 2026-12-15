@@ -76,11 +76,18 @@ def test_alias_chain_points_to_latest(tmp_path):
     assert {store.resolve_event(con, first[k]) for k in "甲乙丙"} == {final}
 
 
-def test_old_events_table_is_migrated(tmp_path):
+def test_old_events_table_is_migrated_keeping_rows(tmp_path):
+    """舊版 events（沒有 autoincrement）升級時，事件與編號都要保留，網頁不會變空。"""
     path = tmp_path / "t.db"
     con = db.connect(path)
-    con.execute("create table events (id integer primary key, title text not null)")
+    cols = ", ".join(f"{c} text" for c in store.EVENT_COLS)
+    con.execute(f"create table events (id integer primary key, {cols})")
+    con.execute("insert into events (id, title, url, lang, category, n_sources, n_articles, "
+                "first_seen, last_seen, computed_at) values (42, '舊', 'u', 'zh', '國際', 1, 1, "
+                "'t', 't', 't')")
     con.commit()
     store.init(con)
     sql = con.execute("select sql from sqlite_master where name='events'").fetchone()[0]
     assert "autoincrement" in sql.lower()
+    assert [tuple(r) for r in con.execute("select id, title from events")] == [(42, "舊")]
+    assert not con.execute("select 1 from sqlite_master where name='events_old'").fetchone()

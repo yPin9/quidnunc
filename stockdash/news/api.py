@@ -14,6 +14,7 @@ from stockdash.news import CATEGORIES, reader, store, update
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
 CATEGORY_HOURS = 48
+SESSION_GAP = timedelta(minutes=30)  # 隔這麼久再來才算新的一次造訪
 
 
 def _con():
@@ -48,15 +49,12 @@ def _saved_flags(con, event_ids: list[int]) -> dict[int, set[str]]:
     return out
 
 
-@router.get("/news")
-def news(
-    tab: Literal["hot", "new", "best"] = "hot",
-    category: str | None = None,
-    topic: str | None = None,
-    q: str | None = None,
-    page: int = Query(1, ge=1),
-    per_page: int = Query(30, ge=1, le=100),
-):
+Tab = Literal["hot", "new", "best"]
+
+
+def _filters(tab: Tab, category: str | None, topic: str | None, q: str | None,
+             unread: bool = False) -> tuple[str, list]:
+    """列表與「全部標為已讀」共用的篩選條件。"""
     where, params = ["1=1"], []
     if category:
         where.append("('|' || coalesce(e.categories, e.category) || '|') like ? escape '\\'")
@@ -71,6 +69,24 @@ def news(
     if tab == "best":
         where.append("e.last_seen >= ?")
         params.append(_ago(BEST_HOURS))
+    if unread:
+        where.append("not exists (select 1 from event_reads r where r.event_id = e.id)")
+    return " and ".join(where), params
+
+
+@router.get("/news")
+def news(
+    tab: Tab = "hot",
+    category: str | None = None,
+    topic: str | None = None,
+    q: str | None = None,
+    unread: bool = False,
+    since_id: int | None = None,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(30, ge=1, le=100),
+):
+    """unread=true 只列未讀；since_id 給上次造訪時最大的事件編號，回傳其後新出現的事件數。"""
+    sql_where, params = _filters(tab, category, topic, q, unread)
     order = {
         "hot": "e.score_hot desc",
         "new": "e.last_seen desc",
@@ -81,20 +97,79 @@ def news(
         # 主要大類是這一類的排前面，只是順帶提到的排後面；各自內部依分頁排序
         order = "(e.category != ?), " + order
         order_params = [category]
-    sql_where = " and ".join(where)
     with closing(_con()) as con:
         total = con.execute(f"select count(*) from events e where {sql_where}", params
                             ).fetchone()[0]
+        new_count = None
+        if since_id is not None:
+            new_count = con.execute(f"select count(*) from events e where {sql_where} and e.id > ?",
+                                    params + [since_id]).fetchone()[0]
         rows = [dict(r) for r in con.execute(
-            f"select e.* from events e where {sql_where} order by {order}, e.id "
+            f"select e.*, exists(select 1 from event_reads r where r.event_id = e.id) as read "
+            f"from events e where {sql_where} order by {order}, e.id "
             f"limit ? offset ?", params + order_params + [per_page, (page - 1) * per_page])]
         flags = _saved_flags(con, [r["id"] for r in rows])
         computed = con.execute("select max(computed_at) from events").fetchone()[0]
     for r in rows:
         kinds = flags.get(r["id"], set())
         r["starred"], r["later"] = "star" in kinds, "later" in kinds
-    return {"tab": tab, "category": category, "topic": topic, "q": q, "page": page,
-            "per_page": per_page, "total": total, "computed_at": computed, "items": rows}
+        r["read"] = bool(r["read"])
+    return {"tab": tab, "category": category, "topic": topic, "q": q, "unread": unread,
+            "page": page, "per_page": per_page, "total": total, "new_count": new_count,
+            "computed_at": computed, "items": rows}
+
+
+class ReadIn(BaseModel):
+    ids: list[int]
+    read: bool = True
+
+
+@router.post("/read")
+def read(item: ReadIn):
+    """標記事件已讀（read=false 改回未讀）。"""
+    with closing(_con()) as con:
+        n = store.mark_read(con, [store.resolve_event(con, i) for i in item.ids], item.read)
+    return {"ok": True, "n": n}
+
+
+class ReadAllIn(BaseModel):
+    tab: Tab = "hot"
+    category: str | None = None
+    topic: str | None = None
+    q: str | None = None
+
+
+@router.post("/read/all")
+def read_all(f: ReadAllIn):
+    """把目前篩選條件下的事件全部標為已讀。"""
+    sql_where, params = _filters(f.tab, f.category, f.topic, f.q, unread=True)
+    with closing(_con()) as con:
+        ids = [r[0] for r in con.execute(f"select e.id from events e where {sql_where}", params)]
+        store.mark_read(con, ids)
+    return {"ok": True, "n": len(ids)}
+
+
+@router.post("/visit")
+def visit():
+    """記錄造訪，回傳「上次來時看過的最大事件編號」（比它大的就是新事件）。
+
+    相隔不到 SESSION_GAP 的造訪算同一次（重新整理不會讓「新」標記消失）；
+    超過就開新的一次，基準換成上一次造訪期間看過的最大編號。
+    """
+    with closing(_con()) as con:
+        cur = con.execute("select coalesce(max(id), 0) from events").fetchone()[0]
+        last_at = store.get_meta(con, "visit_last_at")
+        baseline = store.get_meta(con, "visit_baseline_id")
+        seen_max = store.get_meta(con, "visit_seen_max_id")
+        gap = (datetime.now(UTC) - datetime.fromisoformat(last_at)) if last_at else None
+        if gap is None or gap > SESSION_GAP:
+            baseline = seen_max if seen_max is not None else str(cur)
+            store.set_meta(con, "visit_baseline_id", baseline)
+            store.set_meta(con, "visit_started_prev", last_at or "")
+        store.set_meta(con, "visit_seen_max_id", str(cur))
+        store.set_meta(con, "visit_last_at", _ago(0))
+        prev_at = store.get_meta(con, "visit_started_prev") or None
+    return {"since_id": int(baseline), "max_id": cur, "prev_at": prev_at}
 
 
 @router.get("/news/categories")
