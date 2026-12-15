@@ -25,5 +25,11 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """瀏覽器預設會要 /favicon.ico；登入頁也用這個（未登入時 /static 需要登入）。"""
+    return FileResponse(STATIC / "icon-32.png", media_type="image/png")
+
+
 if STATIC.exists():
     app.mount("/static", StaticFiles(directory=STATIC), name="static")

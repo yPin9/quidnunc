@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/demo.png" alt="Overlook 首頁" width="820">
+  <img src="docs/images/icon.png" alt="Overlook" width="96">
 </p>
 
 <h1 align="center">Overlook</h1>
@@ -14,6 +14,10 @@
   <a href="#使用">使用</a> •
   <a href="#運作方式">運作方式</a> •
   <a href="#開發">開發</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/demo.png" alt="Overlook 首頁" width="860">
 </p>
 
 ---

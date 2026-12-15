@@ -245,3 +245,6 @@ ol.list li.arch .rank { color: var(--muted); font-weight: 400; }
 .dghead .note { color: var(--muted); font-size: 12px; }
 .dghead select { height: 28px; background: #000; color: var(--amber); border: 1px solid #3a3a3a; font: inherit; margin-left: auto; }
 ol.list li.day .chip { font-size: inherit; }
+
+/* hidden 屬性優先於各元件自己的 display（例如左欄連結） */
+[hidden] { display: none !important; }

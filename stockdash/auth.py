@@ -140,6 +140,7 @@ router = APIRouter()
 
 _PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>登入 · Overlook</title>
+<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/favicon.ico">
 <style>
 body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#d0d0d0;
 font:15px/1.6 ui-monospace,Consolas,"Noto Sans TC",monospace}}
