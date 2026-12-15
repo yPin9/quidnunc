@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from stockdash import db
-from stockdash.news import cluster, fetch, health, hn, notify, rules, store
+from stockdash.news import archive, cluster, fetch, health, hn, notify, rules, store
 from stockdash.news.classify import classify
 
 WINDOW_DAYS = 7
@@ -95,6 +95,9 @@ def _run(db_path: Path, hn_n: int, say=print, notify_follow: bool = False) -> in
     new = store.save_articles(con, articles)
     store.log_fetch(con, log)
     health.prune_log(con)
+    pruned = archive.prune(con)
+    if pruned:
+        say(f"刪除超過保留期限（{archive.retain_days(con)} 天）的文章 {pruned} 則")
     ok = sum(1 for entry in log if entry[1])
     say(f"來源 {ok}/{len(log)} 成功；抓到 {len(articles)} 則，新增 {new} 則")
     for name, good, _, err, _ in log:

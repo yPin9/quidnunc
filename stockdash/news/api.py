@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from stockdash import db
-from stockdash.news import CATEGORIES, health, reader, rules, store, update
+from stockdash.news import CATEGORIES, archive, health, reader, rules, store, update
 
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
@@ -193,6 +193,70 @@ def delete_rule(rule_id: int):
             raise HTTPException(404, "沒有這條規則")
         rules.apply(con)
         return _rules_state(con)
+
+
+@router.get("/archive")
+def archive_search(
+    q: str | None = None,
+    source: str | None = None,
+    category: str | None = None,
+    date_from: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    date_to: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+):
+    """搜尋所有收錄過的文章（不限 7 天），新到舊。日期以 UTC 的 YYYY-MM-DD 表示，包含當天。"""
+    where, params = ["1=1"], []
+    for word in (q or "").split():
+        where.append("(a.title like ? escape '\\' or a.description like ? escape '\\')")
+        params += [f"%{_like(word)}%"] * 2
+    if source:
+        where.append("a.source like ? escape '\\'")
+        params.append(f"%{_like(source)}%")
+    if category:
+        where.append("('|' || a.categories || '|') like ? escape '\\'")
+        params.append(f"%|{_like(category)}|%")
+    if date_from:
+        where.append("a.published_at >= ?")
+        params.append(date_from)
+    if date_to:
+        where.append("a.published_at < date(?, '+1 day')")
+        params.append(date_to)
+    sql_where = " and ".join(where)
+    with closing(_con()) as con:
+        total = con.execute(f"select count(*) from articles a where {sql_where}",
+                            params).fetchone()[0]
+        rows = con.execute(
+            f"select a.url, a.title, a.source, a.lang, a.published_at, a.categories, "
+            f"e.id as event_id from articles a left join events e on e.id = a.event_id "
+            f"where {sql_where} order by a.published_at desc limit ? offset ?",
+            params + [per_page, (page - 1) * per_page]).fetchall()
+        st = archive.stats(con)
+    return {"q": q, "total": total, "page": page, "per_page": per_page,
+            "has_more": page * per_page < total, "items": [dict(r) for r in rows], **st}
+
+
+class SettingsIn(BaseModel):
+    retain_days: int
+
+
+@router.get("/settings")
+def get_settings():
+    with closing(_con()) as con:
+        return {"retain_days": archive.retain_days(con), "retain_choices": archive.RETAIN_CHOICES,
+                **archive.stats(con)}
+
+
+@router.post("/settings")
+def set_settings(item: SettingsIn):
+    """改保留天數；縮短時立刻刪除超過期限的文章。"""
+    with closing(_con()) as con:
+        try:
+            archive.set_retain_days(con, item.retain_days)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        pruned = archive.prune(con)
+        return {"retain_days": item.retain_days, "pruned": pruned, **archive.stats(con)}
 
 
 @router.get("/sources")

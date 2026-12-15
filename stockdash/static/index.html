@@ -30,12 +30,14 @@
     <div class="group">
       <a data-follow="1">追蹤<span class="n" id="followN"></span></a>
       <a data-view="star">收藏</a><a data-view="later">稍後閱讀</a>
+      <a data-view="archive">歷史資料</a>
       <a data-view="rules">追蹤與屏蔽規則</a>
       <a data-view="sources">來源狀態<span class="n" id="srcN"></span></a>
     </div>
   </aside>
   <main>
     <div class="crumb"><span id="crumb"></span><span id="updated"></span></div>
+    <div id="pre"></div>
     <ol class="list" id="list"></ol>
     <div class="more" id="more"></div>
     <div id="msg"></div>
@@ -80,7 +82,8 @@ function renderCats() {
 }
 
 function crumb() {
-  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則", sources: "來源狀態" }[S.view];
+  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則", sources: "來源狀態",
+    archive: S.q ? `歷史資料 › 搜尋「${S.q}」` : "歷史資料" }[S.view];
   const tab = { hot: "熱門", new: "最新", best: "精選（72 小時內報導家數最多）" }[S.tab];
   const parts = S.follow ? ["追蹤", tab] : [tab];
   if (S.category) parts.push(S.category);
@@ -130,12 +133,14 @@ async function loadList(append) {
   if (!append) sel = -1;
   $("crumb").textContent = crumb();
   $("msg").innerHTML = "";
+  if (!append) $("pre").innerHTML = "";
   try {
     if (S.view === "rules" || S.view === "sources") {
       $("list").innerHTML = ""; $("more").innerHTML = ""; $("updated").textContent = "";
       await (S.view === "rules" ? renderRules() : renderSources());
       return;
     }
+    if (S.view === "archive") { await loadArchive(append, my); return; }
     if (S.view) {
       const j = await api(`/api/saved?kind=${S.view}`);
       if (my !== reqSeq) return;
@@ -159,7 +164,9 @@ async function loadList(append) {
     S.newCount = j.new_count || 0;
     $("crumb").textContent = crumb();
     $("updated").textContent = j.computed_at ? `更新於 ${ago(j.computed_at)}` : "";
-    $("more").innerHTML = start + j.items.length < j.total ? '<button id="moreBtn">載入更多</button>' : "";
+    const moreOn = start + j.items.length < j.total;
+    $("more").innerHTML = moreOn ? '<button id="moreBtn">載入更多</button>'
+      : S.q ? `<button id="toArchive">在歷史資料中搜尋「${esc(S.q)}」（不限 7 天） →</button>` : "";
     if (!j.total) $("msg").innerHTML = `<div class="empty">${S.follow && !S.rules?.rules.some((r) => r.kind === "follow")
       ? "還沒有追蹤關鍵字：到「追蹤與屏蔽規則」新增" : S.unread ? "這裡都讀完了" : "沒有符合的新聞"}</div>`;
   } catch (e) {
@@ -191,8 +198,12 @@ document.querySelector("aside").addEventListener("click", (e) => {
 });
 $("home").addEventListener("click", (e) => { e.preventDefault(); $("q").value = ""; go({ tab: "hot", category: "", topic: "", q: "", view: "", follow: false }); });
 let qTimer;
-$("q").addEventListener("input", (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => go({ q: e.target.value.trim(), view: "" }), 300); });
-$("more").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { S.page += 1; loadList(true); } });
+// 在歷史資料頁搜尋時留在歷史資料頁；其他頁面搜尋最近 7 天的事件
+$("q").addEventListener("input", (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => go({ q: e.target.value.trim(), view: S.view === "archive" ? "archive" : "" }), 300); });
+$("more").addEventListener("click", (e) => {
+  if (e.target.id === "moreBtn") { S.page += 1; loadList(true); }
+  if (e.target.id === "toArchive") go({ view: "archive" });
+});
 
 
 // ── 頁內閱讀 ──────────────────────────────────────────
@@ -220,6 +231,70 @@ async function readAll() {
   } catch (e) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(e.message)}</div>`; }
 }
 $("unreadBtn").addEventListener("click", toggleUnread);
+
+// ── 歷史資料 ──
+const A = { from: "", to: "", source: "" };
+function fmtDay(iso) { return new Date(iso).toLocaleDateString("zh-TW", { year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" }); }
+function fmtTime(iso) { return new Date(iso).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false }); }
+function fmtBytes(n) { return n > 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`; }
+async function loadArchive(append, my) {
+  const p = new URLSearchParams({ page: S.page, per_page: 50 });
+  if (S.q) p.set("q", S.q);
+  if (S.category) p.set("category", S.category);
+  if (A.source) p.set("source", A.source);
+  if (A.from) p.set("date_from", A.from);
+  if (A.to) p.set("date_to", A.to);
+  const j = await api(`/api/archive?${p}`);
+  if (my !== reqSeq) return;
+  let lastDay = append ? $("list").dataset.lastDay : "";
+  const html = j.items.map((a, i) => {
+    const day = fmtDay(a.published_at);
+    const head = day !== lastDay ? `<li class="day">${day}</li>` : "";
+    lastDay = day;
+    const cat = (a.categories || "").split("|")[0];
+    return head + `<li class="arch" data-url="${esc(a.url)}" data-title="${esc(a.title)}">
+      <span class="rank">${fmtTime(a.published_at)}</span>
+      <div><a class="title" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>
+        <div class="meta">${cat ? `<span class="chip" data-cat="${esc(cat)}">${esc(cat)}</span>` : ""}<span class="src">${esc(a.source)}</span>
+        <span class="age">${ago(a.published_at)}</span></div></div></li>`;
+  }).join("");
+  $("list").dataset.lastDay = lastDay;
+  if (append) $("list").insertAdjacentHTML("beforeend", html); else $("list").innerHTML = html;
+  $("updated").textContent = `${j.total.toLocaleString()} 篇`;
+  $("more").innerHTML = j.has_more ? '<button id="moreBtn">載入更多</button>' : "";
+  if (!append) {
+    $("pre").innerHTML = `<form class="archform" id="archForm">
+        <label>從 <input type="date" id="aFrom" value="${A.from}"></label>
+        <label>到 <input type="date" id="aTo" value="${A.to}"></label>
+        <label>媒體 <input id="aSrc" value="${esc(A.source)}" placeholder="例如：中央社"></label>
+        <button class="btn" type="submit">篩選</button>
+        <span class="note">關鍵字用上方搜尋框（空白分隔＝全部都要有）${S.category ? `；大類：${esc(S.category)}` : ""}</span>
+      </form>
+      <div class="retain" id="retain"></div>`;
+    if (!j.total) $("msg").innerHTML = '<div class="empty">沒有符合的文章</div>';
+    $("archForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      Object.assign(A, { from: $("aFrom").value, to: $("aTo").value, source: $("aSrc").value.trim() });
+      go({ view: "archive" });
+    });
+    renderRetain();
+  }
+}
+async function renderRetain() {
+  const s = await api("/api/settings").catch(() => null);
+  if (!s || !$("retain")) return;
+  const label = (d) => d ? `${d} 天` : "全部保留";
+  $("retain").innerHTML = `資料庫 ${fmtBytes(s.db_bytes)}，共 ${s.articles.toLocaleString()} 篇，最早 ${s.oldest ? fmtDay(s.oldest) : "—"}
+    · 文章保留 <select id="retainSel">${s.retain_choices.map((d) => `<option value="${d}" ${d === s.retain_days ? "selected" : ""}>${label(d)}</option>`).join("")}</select>
+    <span class="note">（收藏與稍後閱讀的不會刪）</span>`;
+  $("retainSel").addEventListener("change", async (e) => {
+    const d = Number(e.target.value);
+    if (d && !confirm(`超過 ${d} 天的文章會被刪除（收藏與稍後閱讀的除外），無法復原。確定？`)) { renderRetain(); return; }
+    const r = await api("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retain_days: d }) });
+    $("refmsg").classList.remove("err"); $("refmsg").textContent = r.pruned ? `已刪除 ${r.pruned} 篇舊文章` : "已儲存";
+    renderRetain();
+  });
+}
 
 // ── 來源狀態 ──
 const SRC_STATUS = { down: ["異常", "連續失敗 3 次以上"], warn: ["失敗", "最近一次失敗"], new: ["未抓", "還沒有抓取紀錄"],
@@ -460,7 +535,7 @@ $("refresh").addEventListener("click", async () => {
 // ── 鍵盤操作：j/k 上下移動、o 或 Enter 開啟、s 收藏、/ 搜尋、1–3 切換分頁、Esc 離開搜尋 ──
 let sel = -1;
 function selectRow(i) {
-  const rows = [...document.querySelectorAll("#list > li")];
+  const rows = [...document.querySelectorAll("#list > li:not(.day)")];
   if (!rows.length) return;
   sel = Math.max(0, Math.min(rows.length - 1, i));
   rows.forEach((r, k) => r.classList.toggle("sel", k === sel));
@@ -469,9 +544,9 @@ function selectRow(i) {
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target;
-  if (t.matches("input, textarea")) { if (e.key === "Escape") t.blur(); return; }
+  if (t.matches("input, textarea, select")) { if (e.key === "Escape") t.blur(); return; }
   if (e.key === "Enter" && t.closest("a, button")) return;
-  const rows = [...document.querySelectorAll("#list > li")];
+  const rows = [...document.querySelectorAll("#list > li:not(.day)")];
   const cur = rows[sel];
   if (e.key === "/") { e.preventDefault(); $("q").focus(); }
   else if (e.key === "j") selectRow(sel + 1);
