@@ -48,7 +48,7 @@ Argus 是個人用的新聞總覽：**無廣告、不用 AI、資料只存在你
 先取得程式（二選一）：
 
 ```powershell
-git clone https://github.com/yPin9/survey_all_things.git
+git clone https://github.com/yPin9/argus.git
 ```
 
 或在 GitHub 頁面按 **Code → Download ZIP** 解壓縮，再雙擊資料夾裡的 `install.cmd`。
