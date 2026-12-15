@@ -24,7 +24,7 @@ switch ($Action) {
             -DontStopIfGoingOnBatteries
         $pri = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
         Register-ScheduledTask -TaskName $name -Action $act -Trigger $trg -Settings $set `
-            -Principal $pri -Description "每 $Minutes 分鐘更新 All I Survey 新聞（$root）" -Force | Out-Null
+            -Principal $pri -Description "每 $Minutes 分鐘更新 Overlook 新聞（$root）" -Force | Out-Null
         Start-ScheduledTask -TaskName $name
         Write-Output "已建立排程 $name：每 $Minutes 分鐘執行一次，並已立刻執行一次。紀錄：$log"
     }
