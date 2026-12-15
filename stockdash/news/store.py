@@ -1,6 +1,7 @@
 """新聞資料表。與股票共用同一個 SQLite（stockdash.db.connect）。"""
 
 import sqlite3
+from datetime import UTC, datetime
 
 NEWS_SCHEMA = """
 create table if not exists articles (
@@ -23,8 +24,9 @@ create table if not exists articles (
 );
 create index if not exists idx_articles_published on articles(published_at);
 create index if not exists idx_articles_event on articles(event_id);
+-- id 用 autoincrement：新事件的編號永遠比用過的大，不會撞到已消失事件的舊編號
 create table if not exists events (
-    id            integer primary key,
+    id            integer primary key autoincrement,
     title         text not null,
     url           text not null,
     lang          text not null,
@@ -43,6 +45,12 @@ create table if not exists events (
     computed_at   text not null
 );
 create index if not exists idx_events_hot on events(score_hot);
+-- 事件合併後被吸收的舊編號 → 現在的編號（舊連結、已讀與追蹤狀態用來找到新事件）
+create table if not exists event_alias (
+    old_id     integer primary key,
+    new_id     integer not null,
+    created_at text not null
+);
 -- 收藏與稍後閱讀：以文章網址為鍵（事件每次更新會重新編號，網址不會變）
 create table if not exists saved (
     url      text not null,
@@ -67,7 +75,14 @@ ARTICLE_COLS = (
 
 
 def init(con: sqlite3.Connection) -> None:
+    row = con.execute("select sql from sqlite_master where name='events'").fetchone()
+    migrate = bool(row) and "autoincrement" not in row[0].lower()
+    if migrate:  # 舊版 events 沒有 autoincrement；事件每次更新都會重算，直接重建即可
+        con.execute("drop table events")
     con.executescript(NEWS_SCHEMA)
+    if migrate:
+        con.execute("update articles set event_id=null")
+        con.commit()
 
 
 def save_articles(con: sqlite3.Connection, rows: list[dict]) -> int:
@@ -102,16 +117,58 @@ EVENT_COLS = (
 )
 
 
+def match_ids(old: dict[int, int], groups: list[list[int]]
+              ) -> tuple[list[int | None], dict[int, int]]:
+    """把新算出的事件對到舊事件編號，讓同一件事更新後編號不變。
+
+    old: 文章 id → 上次的事件編號；groups: 每個新事件的文章 id。
+    依「共同文章數」由多到少配對，每個舊編號只給一個新事件（拆開時較大的那塊沿用）。
+    回傳 (每個新事件沿用的舊編號或 None, 被併掉的舊編號 → 吸收它最多文章的新事件索引)。
+    """
+    overlap: dict[tuple[int, int], int] = {}
+    for gi, ids in enumerate(groups):
+        for a in ids:
+            if a in old:
+                overlap[(gi, old[a])] = overlap.get((gi, old[a]), 0) + 1
+    ranked = sorted(overlap.items(), key=lambda kv: (-kv[1], kv[0][1], kv[0][0]))
+    assigned: list[int | None] = [None] * len(groups)
+    used: set[int] = set()
+    for (gi, oid), _ in ranked:
+        if assigned[gi] is None and oid not in used:
+            assigned[gi] = oid
+            used.add(oid)
+    absorbed: dict[int, int] = {}
+    for (gi, oid), _ in ranked:  # 沒被沿用的舊編號：記到分到它最多文章的新事件
+        if oid not in used and oid not in absorbed:
+            absorbed[oid] = gi
+    return assigned, absorbed
+
+
 def replace_events(con: sqlite3.Connection, events: list[tuple[dict, list[int]]]) -> int:
-    """以新算出的事件取代舊事件。events: [(事件資料, 文章 id 清單)]。"""
+    """以新算出的事件取代舊事件，盡量沿用舊編號。events: [(事件資料, 文章 id 清單)]。"""
     init(con)
+    old = dict(con.execute("select id, event_id from articles where event_id is not null"))
+    assigned, absorbed = match_ids(old, [ids for _, ids in events])
     con.execute("delete from events")
     con.execute("update articles set event_id=null")
-    sql = (f"insert into events ({', '.join(EVENT_COLS)}) "
-           f"values ({', '.join('?' for _ in EVENT_COLS)})")
-    for ev, ids in events:
-        cur = con.execute(sql, tuple(ev.get(c) for c in EVENT_COLS))
+    cols = ("id",) + EVENT_COLS
+    sql = f"insert into events ({', '.join(cols)}) values ({', '.join('?' for _ in cols)})"
+    new_ids: list[int] = []
+    for (ev, ids), keep in zip(events, assigned, strict=True):
+        cur = con.execute(sql, (keep,) + tuple(ev.get(c) for c in EVENT_COLS))
+        new_ids.append(cur.lastrowid)
         con.executemany("update articles set event_id=? where id=?",
                         [(cur.lastrowid, i) for i in ids])
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    alias = [(oid, new_ids[gi], now) for oid, gi in absorbed.items()]
+    con.executemany("insert or replace into event_alias values (?, ?, ?)", alias)
+    # 之前指向被併掉編號的別名，改指到最新位置
+    con.executemany("update event_alias set new_id=? where new_id=?", [(n, o) for o, n, _ in alias])
     con.commit()
     return len(events)
+
+
+def resolve_event(con: sqlite3.Connection, event_id: int) -> int:
+    """舊編號（被合併掉的事件）→ 現在的編號；本來就存在的編號原樣回傳。"""
+    row = con.execute("select new_id from event_alias where old_id=?", (event_id,)).fetchone()
+    return row[0] if row else event_id

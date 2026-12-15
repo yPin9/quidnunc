@@ -125,9 +125,10 @@ def categories():
 @router.get("/news/{event_id}")
 def event(event_id: int):
     with closing(_con()) as con:
+        event_id = store.resolve_event(con, event_id)  # 被合併掉的舊編號會導到合併後的事件
         ev = con.execute("select * from events where id=?", (event_id,)).fetchone()
         if not ev:
-            raise HTTPException(404, "找不到這個事件（資料更新後事件會重新編號）")
+            raise HTTPException(404, "找不到這個事件（可能已超過 7 天，不在列表中）")
         arts = [dict(r) for r in con.execute(
             "select a.title, a.url, a.source, a.published_at, a.description, a.hn_points, "
             "a.hn_comments, a.hn_id, "
