@@ -14,6 +14,11 @@ EdSurge/MIT Tech Review AI(近 3 天只有 1 則)、Google News 加密(中文已
 減少對 Google News 的請求)、Eurogamer(遊戲來源已足夠)、TechCrunch AI/The Verge AI(
 與既有 TechCrunch、The Verge 文章重複，已由主來源收錄)、經理人(RSS 只列當天文章，
 過午夜為空，審查後移除)。
+2026-12-15 第三次擴充：實測 44 個候選，加入 30 個近期有更新的（深度報導、科學、AI、台灣）。
+未加入的：
+中央廣播電台/TVBS/端傳媒/信傳媒(404)、財新 Caixin(403)、商業周刊/今周刊/The Real Deal/
+Yahoo 房地產(解析不到文章)、WHO(最新 2026-10)、Labor Notes/Import AI(近一週沒有文章)、
+Google AI Blog(近 3 天沒有文章)、科技新報 AI(主來源已收錄)。
 """
 
 from dataclasses import dataclass
@@ -223,4 +228,44 @@ FEEDS: list[Feed] = [
     Feed("Kotaku", "https://kotaku.com/rss", "en", "遊戲與動漫"),
     Feed("Anime News Network", "https://www.animenewsnetwork.com/all/rss.xml", "en", "遊戲與動漫"),
     Feed("GamesIndustry.biz", "https://www.gamesindustry.biz/feed", "en", "遊戲與動漫"),
+    # ── 2026-12-15 擴充 ──
+    # 國際與深度報導（The Economist 有付費牆：標題與摘要可用，頁內全文多半失敗）
+    Feed("The Economist World", "https://www.economist.com/the-world-this-week/rss.xml", "en",
+         "國際"),
+    Feed("The Economist Finance", "https://www.economist.com/finance-and-economics/rss.xml",
+         "en", "財經"),
+    Feed("The Economist Science", "https://www.economist.com/science-and-technology/rss.xml",
+         "en", "科學與太空"),
+    Feed("ProPublica", "https://www.propublica.org/feeds/propublica/main", "en", "社會與法治"),
+    Feed("Semafor", "https://www.semafor.com/rss.xml", "en", "國際"),
+    Feed("Axios", "https://api.axios.com/feed/", "en", "國際"),
+    Feed("Politico", "https://rss.politico.com/politics-news.xml", "en", "國際"),
+    Feed("The Conversation", "https://theconversation.com/global/articles.atom", "en",
+         "科學與太空"),
+    # 科學、科技與氣候
+    Feed("Quanta Magazine", "https://www.quantamagazine.org/feed/", "en", "科學與太空"),
+    Feed("New Scientist", "https://www.newscientist.com/feed/home/", "en", "科學與太空"),
+    Feed("Science News", "https://www.sciencenews.org/feed", "en", "科學與太空"),
+    Feed("IEEE Spectrum", "https://spectrum.ieee.org/feeds/feed.rss", "en", "科技"),
+    Feed("MIT Technology Review", "https://www.technologyreview.com/feed/", "en", "科技"),
+    Feed("404 Media", "https://www.404media.co/rss/", "en", "科技"),
+    Feed("Rest of World", "https://restofworld.org/feed/latest/", "en", "科技"),
+    Feed("Inside Climate News", "https://insideclimatenews.org/feed/", "en", "能源與氣候"),
+    Feed("Grist", "https://grist.org/feed/", "en", "能源與氣候"),
+    # AI（OpenAI、DeepMind 是官方消息，帶公關性質）
+    Feed("Simon Willison", "https://simonwillison.net/atom/everything/", "en", "AI"),
+    Feed("Hugging Face Blog", "https://huggingface.co/blog/feed.xml", "en", "AI"),
+    Feed("OpenAI News", "https://openai.com/news/rss.xml", "en", "AI"),
+    Feed("Google DeepMind", "https://deepmind.google/blog/rss.xml", "en", "AI"),
+    Feed("Latent Space", "https://www.latent.space/feed", "en", "AI"),
+    # 台灣與其他
+    Feed("新頭殼 Newtalk", "https://newtalk.tw/rss/all", "zh", "兩岸"),
+    Feed("鏡週刊", "https://www.mirrormedia.mg/rss/news.xml", "zh", "社會與法治"),
+    Feed("換日線 Crossing", "https://crossing.cw.com.tw/rss", "zh", "國際"),
+    Feed("泛科學", "https://pansci.asia/feed", "zh", "科學與太空"),
+    Feed("研之有物", "https://research.sinica.edu.tw/feed/", "zh", "科學與太空"),
+    Feed("地球圖輯隊", "https://dq.yam.com/rss.php", "zh", "國際"),
+    Feed("Bisnow", "https://www.bisnow.com/rss", "en", "房地產"),
+    Feed("Fast Company Work Life", "https://www.fastcompany.com/work-life/rss", "en",
+         "職場與勞動"),
 ]
