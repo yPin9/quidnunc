@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from stockdash import db
-from stockdash.news import cluster, fetch, hn, notify, rules, store
+from stockdash.news import cluster, fetch, health, hn, notify, rules, store
 from stockdash.news.classify import classify
 
 WINDOW_DAYS = 7
@@ -79,17 +79,22 @@ def _run(db_path: Path, hn_n: int, say=print, notify_follow: bool = False) -> in
     con = db.connect(db_path)
     store.init(con)
 
-    articles, log = fetch.fetch_all()
-    try:
-        hn_rows = hn.fetch_top(hn_n)
-        articles += hn_rows
-        # 和 RSS 一致：一則都沒抓到就算失敗
-        log.append((hn.FEED_NAME, int(bool(hn_rows)), len(hn_rows),
-                    None if hn_rows else "沒有抓到任何文章", fetch.now_iso()))
-    except Exception as e:  # noqa: BLE001
-        log.append((hn.FEED_NAME, 0, 0, f"{type(e).__name__}: {e}"[:300], fetch.now_iso()))
+    off = health.disabled(con)
+    if off:
+        say(f"略過停用的來源：{'、'.join(sorted(off))}")
+    articles, log = fetch.fetch_all([f for f in fetch.FEEDS if f.name not in off])
+    if hn.FEED_NAME not in off:
+        try:
+            hn_rows = hn.fetch_top(hn_n)
+            articles += hn_rows
+            # 和 RSS 一致：一則都沒抓到就算失敗
+            log.append((hn.FEED_NAME, int(bool(hn_rows)), len(hn_rows),
+                        None if hn_rows else "沒有抓到任何文章", fetch.now_iso()))
+        except Exception as e:  # noqa: BLE001
+            log.append((hn.FEED_NAME, 0, 0, f"{type(e).__name__}: {e}"[:300], fetch.now_iso()))
     new = store.save_articles(con, articles)
     store.log_fetch(con, log)
+    health.prune_log(con)
     ok = sum(1 for entry in log if entry[1])
     say(f"來源 {ok}/{len(log)} 成功；抓到 {len(articles)} 則，新增 {new} 則")
     for name, good, _, err, _ in log:

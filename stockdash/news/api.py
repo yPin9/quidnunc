@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from stockdash import db
-from stockdash.news import CATEGORIES, reader, rules, store, update
+from stockdash.news import CATEGORIES, health, reader, rules, store, update
 
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
@@ -193,6 +193,32 @@ def delete_rule(rule_id: int):
             raise HTTPException(404, "沒有這條規則")
         rules.apply(con)
         return _rules_state(con)
+
+
+@router.get("/sources")
+def sources():
+    """每個來源的抓取狀態。
+
+    status：ok／warn（最近失敗）／down（連續失敗 3 次以上）／new（還沒抓過）／off（停用）。
+    """
+    with closing(_con()) as con:
+        items = health.report(con)
+    counts = {s: sum(1 for x in items if x["status"] == s)
+              for s in ("ok", "warn", "down", "new", "off")}
+    return {"items": items, "counts": counts, "total": len(items)}
+
+
+class SourceIn(BaseModel):
+    disabled: bool
+
+
+@router.post("/sources/{name}")
+def set_source(name: str, item: SourceIn):
+    if name not in {f["name"] for f in health.known_feeds()}:
+        raise HTTPException(404, "沒有這個來源")
+    with closing(_con()) as con:
+        health.set_disabled(con, name, item.disabled)
+    return {"name": name, "disabled": item.disabled}
 
 
 @router.post("/visit")

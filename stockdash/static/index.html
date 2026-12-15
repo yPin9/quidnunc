@@ -31,6 +31,7 @@
       <a data-follow="1">追蹤<span class="n" id="followN"></span></a>
       <a data-view="star">收藏</a><a data-view="later">稍後閱讀</a>
       <a data-view="rules">追蹤與屏蔽規則</a>
+      <a data-view="sources">來源狀態<span class="n" id="srcN"></span></a>
     </div>
   </aside>
   <main>
@@ -79,7 +80,7 @@ function renderCats() {
 }
 
 function crumb() {
-  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則" }[S.view];
+  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則", sources: "來源狀態" }[S.view];
   const tab = { hot: "熱門", new: "最新", best: "精選（72 小時內報導家數最多）" }[S.tab];
   const parts = S.follow ? ["追蹤", tab] : [tab];
   if (S.category) parts.push(S.category);
@@ -130,9 +131,9 @@ async function loadList(append) {
   $("crumb").textContent = crumb();
   $("msg").innerHTML = "";
   try {
-    if (S.view === "rules") {
+    if (S.view === "rules" || S.view === "sources") {
       $("list").innerHTML = ""; $("more").innerHTML = ""; $("updated").textContent = "";
-      await renderRules();
+      await (S.view === "rules" ? renderRules() : renderSources());
       return;
     }
     if (S.view) {
@@ -219,6 +220,56 @@ async function readAll() {
   } catch (e) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(e.message)}</div>`; }
 }
 $("unreadBtn").addEventListener("click", toggleUnread);
+
+// ── 來源狀態 ──
+const SRC_STATUS = { down: ["異常", "連續失敗 3 次以上"], warn: ["失敗", "最近一次失敗"], new: ["未抓", "還沒有抓取紀錄"],
+  ok: ["正常", ""], off: ["停用", "更新時略過"] };
+let srcProblemsOnly = false;
+async function loadSourceCounts() {
+  try {
+    const j = await api("/api/sources");
+    const bad = j.counts.down + j.counts.warn;
+    $("srcN").textContent = bad ? bad : ""; $("srcN").classList.toggle("bad", !!bad);
+    return j;
+  } catch (e) { return null; }
+}
+async function renderSources() {
+  const j = await loadSourceCounts();
+  if (!j) { $("msg").innerHTML = '<div class="err">讀不到來源狀態</div>'; return; }
+  const c = j.counts;
+  const items = srcProblemsOnly ? j.items.filter((x) => x.status === "down" || x.status === "warn") : j.items;
+  const pct = (x) => x.runs_7d ? `${Math.round(100 * x.ok_7d / x.runs_7d)}%` : "—";
+  const rows = items.map((x) => `<tr class="st-${x.status}">
+      <td class="stat" title="${SRC_STATUS[x.status][1]}">● ${SRC_STATUS[x.status][0]}</td>
+      <td class="name"><a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>
+        <div class="host">${esc(x.host)}${x.aggregator ? " · 聚合" : ""}</div></td>
+      <td><span class="chip" data-cat="${esc(x.hint)}">${esc(x.hint)}</span></td>
+      <td class="num">${x.lang}</td>
+      <td class="num" title="近 7 天收錄的文章">${x.articles_7d}</td>
+      <td class="num" title="近 7 天成功 ${x.ok_7d} / ${x.runs_7d} 次">${pct(x)}</td>
+      <td class="num" title="${esc(x.last_at || "")}">${x.last_at ? ago(x.last_at) : "—"}</td>
+      <td class="num" title="${esc(x.last_article || "")}">${x.last_article ? ago(x.last_article) : "—"}</td>
+      <td class="error" title="${esc(x.last_error || "")}">${x.last_error ? esc(x.last_error.replace(/ for url: \S+/, "")) + (x.fail_streak > 1 ? `（連續 ${x.fail_streak} 次）` : "") : ""}</td>
+      <td><button class="act" data-src="${esc(x.name)}" data-off="${x.disabled ? "" : "1"}">${x.disabled ? "啟用" : "停用"}</button></td>
+    </tr>`).join("");
+  $("msg").innerHTML = `<div class="sources">
+    <div class="summary">共 ${j.total} 個來源：<b class="st-ok">正常 ${c.ok}</b> · <b class="st-warn">失敗 ${c.warn}</b> ·
+      <b class="st-down">異常 ${c.down}</b> · 未抓 ${c.new} · 停用 ${c.off}
+      <label><input type="checkbox" id="srcBad" ${srcProblemsOnly ? "checked" : ""}> 只看有問題的</label></div>
+    <div class="note">停用的來源在下一次更新起略過，已收錄的文章保留。抓取紀錄保留 30 天。</div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>狀態</th><th>來源</th><th>大類</th><th class="num">語言</th><th class="num">7 天文章</th>
+        <th class="num">成功率</th><th class="num">上次抓取</th><th class="num">最新文章</th><th>錯誤</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="10" class="note">沒有有問題的來源</td></tr>'}</tbody></table></div></div>`;
+  $("srcBad").addEventListener("change", (e) => { srcProblemsOnly = e.target.checked; renderSources(); });
+  $("msg").querySelectorAll("[data-src]").forEach((b) => b.addEventListener("click", async () => {
+    const off = !!b.dataset.off;
+    if (off && !confirm(`停用「${b.dataset.src}」？之後的更新不再抓這個來源。`)) return;
+    await api(`/api/sources/${encodeURIComponent(b.dataset.src)}`, { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disabled: off }) }).catch(() => {});
+    renderSources();
+  }));
+}
 
 // ── 追蹤與屏蔽規則 ──
 const RULE_TYPES = { "follow/keyword": "追蹤關鍵字", "mute/keyword": "屏蔽關鍵字", "mute/source": "屏蔽媒體", "mute/category": "屏蔽大類" };
@@ -398,7 +449,7 @@ async function pollRefresh(wasBusy) {
   try { st = await api("/api/refresh"); } catch (e) { refTimer = setTimeout(() => pollRefresh(wasBusy), 4000); return; }
   const busy = showRefresh(st);
   if (busy) { refTimer = setTimeout(() => pollRefresh(true), 2000); return; }
-  if (wasBusy) { loadCats(); loadRules(); loadList(false); }
+  if (wasBusy) { loadCats(); loadRules(); loadSourceCounts(); loadList(false); }
 }
 $("refresh").addEventListener("click", async () => {
   try { showRefresh(await api("/api/refresh", { method: "POST" })); }
@@ -438,7 +489,7 @@ document.addEventListener("keydown", (e) => {
     { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
   S.unread = load("unread") === "1"; $("unreadBtn").classList.toggle("on", S.unread);
-  loadCats(); loadRules(); pollRefresh(false);
+  loadCats(); loadRules(); loadSourceCounts(); pollRefresh(false);
   api("/api/visit", { method: "POST" }).then((v) => { S.since = v.since_id; })
     .catch(() => {}).finally(() => loadList(false));
 })();

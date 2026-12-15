@@ -22,7 +22,7 @@ def test_run_end_to_end_with_mocked_sources(tmp_path, monkeypatch):
         rss("http://c", "鴻海11月營收創同期新高", "鉅亨 台股", "財經"),
     ]
     log = [("自由 國際", 1, 1, None, now()), ("壞掉的來源", 0, 0, "HTTPError", now())]
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: (arts, log))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: (arts, log))
     hn_art = rss("http://hn", "Show HN: a tiny SQLite news reader", "Hacker News", "科技",
                  lang="en")
     monkeypatch.setattr(update.hn, "fetch_top", lambda n: [hn_art])
@@ -40,7 +40,7 @@ def test_run_end_to_end_with_mocked_sources(tmp_path, monkeypatch):
 
 def test_rerun_rebuilds_events_without_duplicates(tmp_path, monkeypatch):
     arts = [rss("http://a", "鴻海11月營收創同期新高", "鉅亨 台股", "財經")]
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: (arts, [("x", 1, 1, None, now())]))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: (arts, [("x", 1, 1, None, now())]))
     monkeypatch.setattr(update.hn, "fetch_top", lambda n: [])
     path = tmp_path / "t.db"
     update.run(str(path))
@@ -51,7 +51,7 @@ def test_rerun_rebuilds_events_without_duplicates(tmp_path, monkeypatch):
 
 
 def test_hn_failure_is_logged(tmp_path, monkeypatch):
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], [("x", 1, 0, None, now())]))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: ([], [("x", 1, 0, None, now())]))
 
     def boom(n):
         raise RuntimeError("down")
@@ -64,7 +64,7 @@ def test_hn_failure_is_logged(tmp_path, monkeypatch):
 
 
 def test_hn_empty_result_is_failure(tmp_path, monkeypatch):
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], [("x", 1, 0, None, now())]))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: ([], [("x", 1, 0, None, now())]))
     monkeypatch.setattr(update.hn, "fetch_top", lambda n: [])
     path = tmp_path / "t.db"
     update.run(str(path))
@@ -80,9 +80,9 @@ def test_exit_code_requires_majority_of_sources(tmp_path, monkeypatch):
         return ([("ok", 1, 1, None, now())] * n_ok + [("bad", 0, 0, "err", now())] * n_fail)
 
     # 加上 HN 共 48 個來源：24 成功（剛好一半）→ 失敗；25 成功 → 成功
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], logs(23, 24)))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: ([], logs(23, 24)))
     assert update.run(str(tmp_path / "a.db")) == 1
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], logs(24, 23)))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: ([], logs(24, 23)))
     assert update.run(str(tmp_path / "b.db")) == 0
 
 
@@ -105,14 +105,14 @@ def test_stale_lock_is_cleared(tmp_path, monkeypatch):
     lock.write_text("old")
     old = time.time() - 3600
     os.utime(lock, (old, old))
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], [("x", 1, 0, None, now())]))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: ([], [("x", 1, 0, None, now())]))
     monkeypatch.setattr(update.hn, "fetch_top", lambda n: [])
     update.run(str(path))
     assert path.exists() and not lock.exists()
 
 
 def test_log_option_writes_utf8_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(update.fetch, "fetch_all", lambda: ([], [("x", 1, 0, None, now())]))
+    monkeypatch.setattr(update.fetch, "fetch_all", lambda *a: ([], [("x", 1, 0, None, now())]))
     monkeypatch.setattr(update.hn, "fetch_top", lambda n: [])
     log = tmp_path / "u.log"
     update.main(["--db", str(tmp_path / "t.db"), "--log", str(log)])

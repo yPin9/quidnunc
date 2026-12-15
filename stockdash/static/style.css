@@ -196,3 +196,28 @@ aside a[data-follow].on .n { color: #000; }
 .rule .act { color: var(--red); }
 .rgroup .note { padding-left: 12px; margin: 0; color: var(--faint); }
 @media (max-width: 760px) { .rules form { flex-wrap: wrap; } .rules input { flex-basis: 100%; max-width: none; } }
+
+/* ── 來源狀態 ── */
+aside .n.bad { color: var(--red); }
+aside a.on .n.bad { color: #000; }
+.sources { padding: 6px 16px 10px; }
+.sources .summary { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
+.sources .summary label { margin-left: auto; color: var(--muted); cursor: pointer; }
+.sources .note { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+.sources .tablewrap { overflow-x: auto; }
+.sources table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sources th { text-align: left; color: var(--amber); font-weight: 700; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sources td { padding: 5px 8px; border-bottom: 1px dashed var(--line); vertical-align: top; }
+.sources .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sources td.stat { white-space: nowrap; font-weight: 700; }
+.sources td.name a { color: var(--ink); text-decoration: none; }
+.sources td.name a:hover { color: var(--amber); }
+.sources .host { color: var(--faint); font-size: 11.5px; }
+.sources td.error { color: var(--red); font-size: 11.5px; overflow-wrap: anywhere; min-width: 24ch; }
+.sources .act, .sources .chip { white-space: nowrap; }
+.st-ok, tr.st-ok td.stat { color: var(--green); }
+.st-warn, tr.st-warn td.stat { color: var(--yellow); }
+.st-down, tr.st-down td.stat { color: var(--red); }
+tr.st-new td.stat { color: var(--muted); }
+tr.st-off td { color: var(--faint); }
+tr.st-off td.name a { color: var(--faint); text-decoration: line-through; }

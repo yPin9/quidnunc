@@ -66,6 +66,11 @@ create table if not exists event_reads (
     event_id integer primary key,
     read_at  text not null
 );
+-- 停用的來源（更新時略過；見 health.py）
+create table if not exists disabled_feeds (
+    feed text primary key,
+    at   text not null
+);
 -- 追蹤與屏蔽規則（見 rules.py）
 create table if not exists rules (
     id         integer primary key,
@@ -87,6 +92,7 @@ create table if not exists news_fetch_log (
     error  text,
     at     text
 );
+create index if not exists idx_fetch_log_at on news_fetch_log(at);
 """
 
 ARTICLE_COLS = (
