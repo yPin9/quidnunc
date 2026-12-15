@@ -5,178 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overlook</title>
 <link rel="stylesheet" href="/static/fonts/fonts.css">
-<style>
-  :root {
-    --serif: "Source Serif 4", "Noto Serif TC", Georgia, "PMingLiU", serif;
-    --sans: "Inter", "Noto Sans TC", system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif;
-    --bg: #f6f4ef; --surface: #fffdf8; --ink: #1d1b17; --muted: #6b665d; --faint: #a19b8f;
-    --line: #e4dfd4; --hover: #efebe2; --accent: #c2410c; --accent-soft: rgba(194, 65, 12, .09);
-    --visited: #7c776e; --shadow: 0 1px 2px rgba(40, 30, 10, .05), 0 6px 24px rgba(40, 30, 10, .06);
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #131210; --surface: #1b1a17; --ink: #ebe7de; --muted: #a39e93; --faint: #6c685f;
-      --line: #2a2824; --hover: #211f1c; --accent: #f0874a; --accent-soft: rgba(240, 135, 74, .12);
-      --visited: #8d887e; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #131210; --surface: #1b1a17; --ink: #ebe7de; --muted: #a39e93; --faint: #6c685f;
-    --line: #2a2824; --hover: #211f1c; --accent: #f0874a; --accent-soft: rgba(240, 135, 74, .12);
-    --visited: #8d887e; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
-    color-scheme: dark;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  }
-  a { color: inherit; }
-  button { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-
-  /* ── 頁首 ── */
-  header {
-    position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(10px);
-  }
-  .bar { max-width: 1160px; margin: 0 auto; padding: 0 24px; height: 60px;
-    display: flex; align-items: center; gap: 28px; }
-  .brand { font: 600 24px/1 var(--serif); letter-spacing: -.01em; text-decoration: none; color: var(--ink); }
-  .brand b { font-weight: 600; font-style: italic; color: var(--accent); }
-  nav.tabs { display: flex; gap: 22px; align-self: stretch; }
-  nav.tabs a {
-    display: flex; align-items: center; text-decoration: none; color: var(--muted); cursor: pointer;
-    font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s;
-  }
-  nav.tabs a:hover { color: var(--ink); }
-  nav.tabs a.on { color: var(--ink); border-bottom-color: var(--accent); }
-  .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
-  #q {
-    width: 260px; height: 36px; padding: 0 14px 0 36px; font: inherit; color: var(--ink);
-    background: var(--surface) no-repeat 12px 50% / 15px; border: 1px solid var(--line); border-radius: 999px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a19b8f' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
-    transition: border-color .15s, width .2s;
-  }
-  #q::placeholder { color: var(--faint); }
-  #q:focus { outline: none; border-color: var(--accent); width: 300px; }
-  .btn { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
-    color: var(--muted); cursor: pointer; white-space: nowrap; transition: color .15s, border-color .15s; }
-  .btn:hover { color: var(--ink); border-color: var(--faint); }
-  .btn:disabled { cursor: wait; opacity: .7; }
-  #theme { width: 36px; padding: 0; display: grid; place-items: center; }
-  #theme svg { width: 16px; height: 16px; }
-  #refmsg { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden;
-    text-overflow: ellipsis; max-width: 200px; }
-  #refmsg:empty { display: none; }
-  #refmsg.err { color: #d93d42; white-space: normal; max-width: 340px; line-height: 1.35; }
-
-  /* ── 版面 ── */
-  .layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 56px;
-    max-width: 1160px; margin: 0 auto; padding: 28px 24px 64px; }
-  aside { position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 110px); overflow: auto;
-    scrollbar-width: thin; }
-  aside h3 { font: 600 11px/1 var(--sans); color: var(--faint); letter-spacing: .12em; text-transform: uppercase;
-    margin: 0 0 10px 12px; }
-  aside h3 ~ h3 { margin-top: 28px; }
-  aside a {
-    display: flex; justify-content: space-between; align-items: baseline; text-decoration: none;
-    padding: 5px 12px; border-radius: 8px; color: var(--muted); cursor: pointer; position: relative;
-    transition: background .12s, color .12s;
-  }
-  aside a:hover { background: var(--hover); color: var(--ink); }
-  aside a.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
-  aside a.on::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px;
-    border-radius: 2px; background: var(--accent); }
-  aside a .n { color: var(--faint); font: 400 12px var(--sans); font-variant-numeric: tabular-nums; }
-  aside .topics { margin: 2px 0 6px; }
-  aside .topics a { padding-left: 24px; font-size: 13px; }
-
-  /* ── 列表 ── */
-  .crumb { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding-bottom: 14px; border-bottom: 2px solid var(--ink); margin-bottom: 4px; }
-  #crumb { font: 600 28px/1.2 var(--serif); letter-spacing: -.01em; }
-  #updated { color: var(--faint); font-size: 12px; }
-  ol.list { list-style: none; margin: 0; padding: 0; }
-  ol.list li { scroll-margin-top: 76px; display: grid; grid-template-columns: 44px minmax(0, 1fr);
-    padding: 16px 0; border-bottom: 1px solid var(--line); }
-  .rank { font: italic 400 20px/1.3 var(--serif); color: var(--faint); font-variant-numeric: tabular-nums; }
-  ol.list li:nth-child(-n+3) .rank { color: var(--accent); }
-  .title { font: 600 18.5px/1.45 var(--serif); color: var(--ink); text-decoration: none; letter-spacing: .01em;
-    text-wrap: pretty; }
-  .title:hover { color: var(--accent); }
-  .title:visited, .title.read { color: var(--visited); font-weight: 500; }
-  .meta { color: var(--muted); font-size: 12.5px; margin-top: 6px; display: flex; flex-wrap: wrap;
-    gap: 4px 14px; align-items: center; }
-  .chip { color: var(--accent); font-weight: 600; cursor: pointer; }
-  .chip:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .src b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .act { cursor: pointer; user-select: none; color: var(--faint); background: none; border: 0; padding: 0;
-    display: inline-flex; align-items: center; gap: 4px; transition: color .12s; }
-  .act svg { width: 14px; height: 14px; }
-  .act:hover { color: var(--ink); }
-  .act.on { color: var(--accent); }
-  .act.on svg { fill: currentColor; }
-  .sources { margin: 12px 0 2px; padding: 6px 16px; background: var(--surface); border: 1px solid var(--line);
-    border-radius: 10px; font-size: 13.5px; }
-  .sources div { padding: 7px 0; display: flex; gap: 12px; align-items: baseline; }
-  .sources div + div { border-top: 1px solid var(--line); }
-  .sources .who { color: var(--muted); flex: 0 0 120px; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; font-size: 12.5px; }
-  .sources a { text-decoration: none; flex: 1; } .sources a:hover { color: var(--accent); }
-
-  /* ── 頁內閱讀 ── */
-  .reader { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
-  .reader.open { grid-template-rows: 1fr; }
-  .reader > div { overflow: hidden; }
-  .reader .box { margin: 14px 0 4px; padding: 26px 32px 20px; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
-  .reader .rmeta { color: var(--muted); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap;
-    align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-  .reader .rmeta b { color: var(--ink); }
-  .reader .rmeta a { color: var(--accent); text-decoration: none; margin-left: auto; }
-  .reader .body { font: 400 17px/1.95 var(--serif); max-width: 68ch; letter-spacing: .01em; }
-  .reader .body p { margin: 0 0 1.05em; }
-  .reader .note { color: var(--muted); font-size: 13px; padding: 6px 0; }
-  .reader .others { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; }
-  .reader .others button { background: none; border: 0; cursor: pointer; text-align: left; padding: 5px 0;
-    display: flex; gap: 12px; width: 100%; color: var(--ink); }
-  .reader .others button:hover span:last-child { color: var(--accent); }
-  .reader .others button.cur { color: var(--accent); font-weight: 600; }
-  .reader .others .who { color: var(--muted); flex: 0 0 120px; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; font-weight: 400; }
-  .reader .close { margin-top: 10px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0;
-    font-size: 12.5px; }
-  .reader .close:hover { color: var(--ink); }
-
-  .more { margin: 24px 0 0 44px; }
-  .more button { height: 38px; padding: 0 20px; border: 1px solid var(--line); border-radius: 999px;
-    background: var(--surface); color: var(--muted); cursor: pointer; }
-  .more button:hover { color: var(--ink); border-color: var(--faint); }
-  .empty, .err { color: var(--muted); padding: 48px 0; text-align: center; font: italic 17px var(--serif); }
-  .err { color: var(--accent); }
-
-  @media (max-width: 860px) {
-    .bar { height: auto; flex-wrap: wrap; gap: 10px 18px; padding: 12px 16px 0; }
-    .tools { display: contents; }
-    #refresh { margin-left: auto; order: 1; } #theme { order: 1; } #refmsg { display: none; }
-    #q, #q:focus { order: 2; width: 100%; flex-basis: 100%; }
-    nav.tabs { order: 3; width: 100%; height: 40px; }
-    .layout { grid-template-columns: 1fr; gap: 8px; padding: 16px 16px 48px; }
-    aside { position: static; max-height: none; overflow-x: auto; white-space: nowrap; margin: 0 -16px;
-      padding: 0 16px 8px; }
-    aside h3, aside .topics { display: none; }
-    aside .group { display: inline-flex; gap: 4px; }
-    aside a { display: inline-flex; gap: 6px; border: 1px solid var(--line); border-radius: 999px; }
-    aside a.on::before { display: none; }
-    #crumb { font-size: 22px; }
-    ol.list li { grid-template-columns: 32px minmax(0, 1fr); }
-    .reader .box { padding: 18px 18px 14px; }
-    .more { margin-left: 32px; }
-  }
-</style>
+<link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header><div class="bar">
@@ -184,11 +13,11 @@
   <nav class="tabs" id="tabs">
     <a data-tab="hot" class="on">熱門</a><a data-tab="new">最新</a><a data-tab="best">精選</a>
   </nav>
+  <div id="dateline"></div>
   <div class="tools">
     <input id="q" type="search" placeholder="搜尋新聞" aria-label="搜尋">
     <span id="refmsg" aria-live="polite"></span>
     <button id="refresh" class="btn" title="立刻抓一次所有來源（約 1 分鐘）">⟳ 更新</button>
-    <button id="theme" class="btn" title="切換深淺色" aria-label="切換深淺色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
   </div>
 </div></header>
 <div class="layout">
@@ -256,7 +85,8 @@ function crumb() {
 
 function row(e, i) {
   const topic = (e.topics || "").split("|").find((t) => t.startsWith(e.category + "›"));
-  const hn = e.hn_points ? `<span>▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
+  const hn = e.hn_points ? `<span class="hn">▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
+  const outlets = (e.outlets || "").split("|").filter(Boolean);
   const read = readSet().has(e.url) ? " read" : "";
   return `<li data-id="${e.id}" data-n="${e.n_articles}" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
     <span class="rank">${i}.</span>
@@ -264,11 +94,12 @@ function row(e, i) {
       <a class="title${read}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
       <div class="meta">
         <span class="chip" data-cat="${esc(e.category)}">${esc(topic ? topic.replace("›", " › ") : e.category)}</span>
-        <span class="src" title="${esc((e.outlets || "").split("|").join("、"))}"><b>${e.n_sources}</b> 家媒體</span>
-        ${hn}<span>${ago(e.first_seen)}</span>
+        <span class="src"><b>${e.n_sources}</b> 家媒體</span>
+        ${hn}<span class="age" title="${esc(e.first_seen)}">${ago(e.first_seen)}</span>
         ${e.n_articles > 1 ? `<button class="act" data-act="expand">▸ ${e.n_articles} 篇報導</button>` : ""}
         <button class="act ${e.starred ? "on" : ""}" data-act="star" title="收藏">${e.starred ? "★" : "☆"}</button>
         <button class="act ${e.later ? "on" : ""}" data-act="later" title="稍後閱讀" aria-label="稍後閱讀"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
+        ${outlets.length ? `<span class="outlets">${outlets.map(esc).join("、")}</span>` : ""}
       </div>
     </div></li>`;
 }
@@ -277,13 +108,14 @@ function savedRow(s, i) {
   return `<li data-url="${esc(s.url)}" data-title="${esc(s.title)}">
     <span class="rank">${i}.</span>
     <div><a class="title" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)}</a>
-      <div class="meta"><span>${esc(s.source || "")}</span><span>存於 ${ago(s.saved_at)}</span>
+      <div class="meta"><span class="src">${esc(s.source || "")}</span><span class="age">存於 ${ago(s.saved_at)}</span>
         <button class="act on" data-act="unsave">移除</button></div></div></li>`;
 }
 
 let reqSeq = 0;  // 快速切換時，只畫最後一次請求的結果
 async function loadList(append) {
   const my = ++reqSeq;
+  if (!append) sel = -1;
   $("crumb").textContent = crumb();
   $("msg").innerHTML = "";
   try {
@@ -431,12 +263,6 @@ $("list").addEventListener("click", async (e) => {
   } catch (err) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(err.message)}</div>`; }
 });
 
-$("theme").addEventListener("click", () => {
-  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  const next = cur === "light" ? "dark" : "light";
-  document.documentElement.dataset.theme = next; store("theme", next);
-});
-
 // ── 手動更新：POST /api/refresh 後每 2 秒查狀態，完成就重新載入 ──
 let refTimer = null;
 function showRefresh(st) {
@@ -487,8 +313,33 @@ $("refresh").addEventListener("click", async () => {
   pollRefresh(true);
 });
 
+// ── 鍵盤操作：j/k 上下移動、o 或 Enter 開啟、s 收藏、/ 搜尋、1–3 切換分頁、Esc 離開搜尋 ──
+let sel = -1;
+function selectRow(i) {
+  const rows = [...document.querySelectorAll("#list > li")];
+  if (!rows.length) return;
+  sel = Math.max(0, Math.min(rows.length - 1, i));
+  rows.forEach((r, k) => r.classList.toggle("sel", k === sel));
+  rows[sel].scrollIntoView({ block: "nearest" });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t.matches("input, textarea")) { if (e.key === "Escape") t.blur(); return; }
+  if (e.key === "Enter" && t.closest("a, button")) return;
+  const rows = [...document.querySelectorAll("#list > li")];
+  const cur = rows[sel];
+  if (e.key === "/") { e.preventDefault(); $("q").focus(); }
+  else if (e.key === "j") selectRow(sel + 1);
+  else if (e.key === "k") selectRow(sel - 1);
+  else if ((e.key === "o" || e.key === "Enter") && cur) toggleReader(cur);
+  else if (e.key === "s" && cur) cur.querySelector('[data-act="star"]')?.click();
+  else if (["1", "2", "3"].includes(e.key)) go({ tab: ["hot", "new", "best"][+e.key - 1], view: "" });
+});
+
 (function init() {
-  const t = load("theme"); if (t) document.documentElement.dataset.theme = t;
+  $("dateline").textContent = new Date().toLocaleDateString("zh-TW",
+    { year: "numeric", month: "long", day: "numeric", weekday: "long" });
   try { S.tab = JSON.parse(load("state") || "{}").tab || "hot"; } catch (e) {}
   loadCats(); loadList(false); pollRefresh(false);
 })();

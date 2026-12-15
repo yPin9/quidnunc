@@ -1,0 +1,167 @@
+/* Overlook 介面：參考 Bloomberg Terminal（黑底琥珀、功能鍵、密集表格）、btop（標題嵌在框線上的面板）、vim（狀態列、hjkl） */
+:root {
+  --mono: "JetBrains Mono", "Noto Sans TC", Consolas, monospace;
+  --bg: #000; --panel: #0b0b0b; --bar: #1a1a1a; --ink: #e8e6df; --muted: #9a978c; --faint: #5a5850; --line: #262626;
+  --amber: #ffa028; --green: #4ee08a; --red: #ff5f56; --cyan: #4fd6e8; --blue: #6aa6ff; --magenta: #ff79c6; --yellow: #ffe066;
+  color-scheme: dark;
+}
+/* 大類用 ANSI 色 */
+[data-cat] { --c: var(--cyan); }
+[data-cat="財經"], [data-cat="房地產"], [data-cat="加密貨幣"] { --c: var(--yellow); }
+[data-cat="科技"], [data-cat="AI"], [data-cat="科學與太空"] { --c: var(--blue); }
+[data-cat="國防"], [data-cat="兩岸"] { --c: var(--red); }
+[data-cat="國際"], [data-cat="交通與汽車"] { --c: var(--cyan); }
+[data-cat="能源與氣候"], [data-cat="健康與醫療"], [data-cat="運動"] { --c: var(--green); }
+[data-cat="社會與法治"], [data-cat="教育"], [data-cat="職場與勞動"], [data-cat="生活與消費"] { --c: #c9b38a; }
+[data-cat="娛樂與文化"], [data-cat="遊戲與動漫"] { --c: var(--magenta); }
+
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--ink); font: 13px/1.55 var(--mono); -webkit-font-smoothing: antialiased; padding-bottom: 30px; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+::selection { background: var(--amber); color: #000; }
+:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
+
+/* ── 頂列：品牌塊＋功能鍵＋命令列 ── */
+header { position: sticky; top: 0; z-index: 3; background: var(--bar); border-bottom: 1px solid #000; }
+.bar { display: flex; align-items: stretch; height: 34px; gap: 0; }
+.brand { display: flex; align-items: center; padding: 0 14px; background: var(--amber); color: #000; text-decoration: none;
+  font: 800 13px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+.brand b { font-weight: 800; }
+nav.tabs { display: flex; counter-reset: fk; }
+nav.tabs a { display: flex; align-items: center; gap: 8px; padding: 0 14px; cursor: pointer; text-decoration: none; color: var(--ink);
+  border-right: 1px solid #000; counter-increment: fk; }
+nav.tabs a::before { content: counter(fk); font-size: 10.5px; font-weight: 700; color: #000; background: var(--yellow); padding: 1px 4px; }
+nav.tabs a:hover { background: #262626; }
+nav.tabs a.on { background: #000; color: var(--amber); box-shadow: inset 0 -2px 0 var(--amber); }
+#dateline { display: flex; align-items: center; padding: 0 14px; color: var(--muted); font-size: 12px; border-right: 1px solid #000; }
+.tools { margin-left: auto; display: flex; align-items: stretch; }
+#q { width: 320px; padding: 0 12px; font: inherit; color: var(--amber); background: #000; border: 0; border-left: 1px solid #000;
+  border-radius: 0; caret-color: var(--amber); }
+#q::placeholder { color: var(--faint); }
+#q:focus { outline: none; box-shadow: inset 0 0 0 1px var(--amber); }
+.btn { padding: 0 14px; border: 0; border-left: 1px solid #000; background: var(--bar); color: var(--green); cursor: pointer; border-radius: 0; white-space: nowrap; }
+.btn:hover { background: #262626; }
+.btn:disabled { color: var(--amber); cursor: wait; }
+#theme { display: none; }
+#refmsg { display: flex; align-items: center; padding: 0 12px; font-size: 12px; color: var(--green); white-space: nowrap; max-width: 260px; overflow: hidden; }
+#refmsg:empty { display: none; }
+#refmsg.err { color: var(--red); }
+
+/* ── 面板（btop：標題嵌在框線） ── */
+.layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px; padding: 14px 10px 10px; }
+aside, main { position: relative; border: 1px solid #3a3a3a; background: var(--panel); }
+aside { position: sticky; top: 48px; align-self: start; padding: 14px 0 8px; }
+aside h3 { position: absolute; top: -9px; left: 10px; margin: 0; padding: 0 6px; background: var(--bg); font: 700 12px/16px var(--mono); color: var(--amber); }
+aside h3::before { content: "┤ "; color: #3a3a3a; } aside h3::after { content: " ├"; color: #3a3a3a; }
+aside h3 ~ h3 { position: static; display: block; background: none; margin: 10px 0 4px; padding: 6px 12px 0; border-top: 1px solid #3a3a3a; }
+aside h3 ~ h3::before, aside h3 ~ h3::after { content: ""; }
+aside a { display: flex; align-items: baseline; gap: 8px; padding: 1px 12px; cursor: pointer; text-decoration: none; color: var(--ink); }
+aside a[data-cat]::before { content: "■"; color: var(--c); font-size: 10px; }
+aside a:hover { background: #1c1c1c; }
+aside a.on { background: var(--amber); color: #000; }
+aside a.on::before { color: #000; }
+aside a .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+aside a.on .n { color: #000; }
+aside .topics a { padding-left: 30px; color: var(--muted); }
+aside .topics a::before { content: "└"; color: var(--faint); }
+
+main { min-width: 0; padding: 14px 0 6px; }
+.crumb { position: absolute; top: -9px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; }
+#crumb, #updated { background: var(--bg); padding: 0 6px; font: 700 12px/16px var(--mono); }
+#crumb { color: var(--amber); } #crumb::before { content: "┤ "; color: #3a3a3a; } #crumb::after { content: " ├"; color: #3a3a3a; }
+#updated { color: var(--muted); font-weight: 400; }
+#updated:empty { display: none; }
+
+/* ── 新聞表格：第一行 序號｜標題｜分類｜家數｜時間｜篇數｜收藏｜稍後；第二行 報導媒體、HN 分數 ── */
+ol.list { list-style: none; margin: 0; padding: 0; }
+ol.list li { display: grid; grid-template-columns: 5ch minmax(0, 1fr) 22ch 8ch 10ch 11ch 3ch 3ch; column-gap: 12px; align-items: baseline;
+  padding: 6px 12px 7px 0; border-bottom: 1px solid #151515; scroll-margin-top: 60px; }
+ol.list li:nth-child(even) { background: #060606; }
+ol.list li:hover { background: #121212; }
+ol.list li.sel { background: #2a1d08; box-shadow: inset 3px 0 0 var(--amber); }
+ol.list li.sel:has(.reader) { background: var(--panel); }
+ol.list li > div, .meta { display: contents; }
+.rank { grid-column: 1; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
+ol.list li:nth-child(-n+3) .rank { color: var(--amber); font-weight: 700; }
+.title { grid-column: 2; color: var(--ink); text-decoration: none; font-weight: 500; }
+.title:hover { color: var(--amber); }
+.title:visited, .title.read { color: var(--muted); font-weight: 400; }
+.chip { grid-column: 3; color: var(--c); cursor: pointer; }
+.chip:hover { text-decoration: underline; }
+.src { grid-column: 4; color: var(--muted); white-space: nowrap; text-align: right; }
+.src b { color: var(--green); }
+li:not([data-id]) .src { grid-column: 3 / 5; text-align: left; color: var(--green); }
+.age { grid-column: 5; color: var(--muted); white-space: nowrap; text-align: right; }
+.outlets { grid-row: 2; grid-column: 2; margin-top: 2px; font-size: 12px; color: var(--faint); }
+.hn { grid-row: 2; grid-column: 3 / -1; margin-top: 2px; font-size: 12px; color: #ff8c42; white-space: nowrap; }
+.act { cursor: pointer; background: none; border: 0; padding: 0; color: var(--faint); white-space: nowrap; text-align: left; }
+.act[data-act="expand"] { grid-column: 6; color: var(--cyan); }
+.act[data-act="star"] { grid-column: 7; text-align: center; }
+.act[data-act="later"] { grid-column: 8; display: inline-flex; justify-content: center; }
+.act[data-act="unsave"] { grid-column: 6 / -1; color: var(--red); }
+.act svg { width: 12px; height: 12px; }
+.act:hover { color: var(--ink); }
+.act.on { color: var(--amber); } .act.on svg { fill: currentColor; }
+.sources, .reader { grid-column: 2 / -1; }
+.sources { margin: 6px 0 2px; padding: 4px 0 4px 10px; border-left: 1px solid var(--amber); }
+.sources div { display: flex; gap: 12px; padding: 1px 0; }
+.sources .who { flex: 0 0 18ch; color: var(--green); }
+.sources a { text-decoration: none; flex: 1; } .sources a:hover { color: var(--amber); }
+
+/* ── 閱讀面板 ── */
+.reader { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .2s steps(5); }
+.reader.open { grid-template-rows: 1fr; }
+.reader > div { overflow: hidden; padding-top: 10px; }
+.reader .box { position: relative; margin: 0 0 8px; padding: 16px 18px 12px; border: 1px solid var(--amber); }
+.reader .box::before { content: "┤ READER ├"; position: absolute; top: -9px; left: 10px; padding: 0 4px; background: var(--bg); color: var(--amber);
+  font: 700 12px/16px var(--mono); }
+.reader .rmeta { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.reader .rmeta b { color: var(--green); font-weight: 400; }
+.reader .rmeta a { margin-left: auto; color: var(--cyan); text-decoration: none; }
+.reader .body { font: 400 15px/1.95 "Noto Sans TC", var(--mono); max-width: 74ch; color: #f0eee6; }
+.reader .body p { margin: 0 0 1em; }
+.reader .note { color: var(--muted); font-size: 12px; padding: 4px 0; }
+.reader .others { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12.5px; }
+.reader .others button { background: none; border: 0; cursor: pointer; text-align: left; padding: 1px 0; display: flex; gap: 12px; width: 100%; }
+.reader .others button:hover span:last-child { color: var(--amber); }
+.reader .others button.cur { color: var(--amber); }
+.reader .others .who { flex: 0 0 18ch; color: var(--green); }
+.reader .close { margin-top: 8px; background: none; border: 0; cursor: pointer; padding: 0; color: var(--faint); font-size: 12px; }
+.reader .close:hover { color: var(--amber); }
+.more { padding: 10px 12px 4px 5ch; }
+.more button { background: none; border: 1px solid #3a3a3a; padding: 3px 12px; cursor: pointer; color: var(--amber); }
+.more button:hover { background: var(--amber); color: #000; }
+.empty, .err { padding: 36px 0; text-align: center; color: var(--faint); }
+.err { color: var(--red); }
+
+/* ── 狀態列（vim） ── */
+body::before, body::after { position: fixed; bottom: 0; z-index: 5; height: 24px; font: 12px/24px var(--mono); }
+body::before { content: " NORMAL "; left: 0; padding: 0 10px; background: var(--amber); color: #000; font-weight: 800; letter-spacing: .08em; z-index: 6; }
+body::after { content: "j/k 上下   o 開啟   s 收藏   / 搜尋   1–3 分頁   Esc 離開搜尋"; left: 0; right: 0; padding-left: 100px;
+  background: var(--bar); color: var(--muted); white-space: pre; border-top: 1px solid #000; }
+
+/* 較窄：每則改成兩行（標題、資訊列），資訊一樣全部顯示 */
+@media (max-width: 1100px) {
+  ol.list li { grid-template-columns: 5ch minmax(0, 1fr); }
+  ol.list li > div { display: block; min-width: 0; }
+  .title { display: block; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 3px; font-size: 12px; }
+  .outlets { flex-basis: 100%; order: 9; margin-top: 0; }
+  .hn { margin-top: 0; }
+  li:not([data-id]) .src { text-align: left; }
+}
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; height: auto; }
+  .brand, nav.tabs a { height: 34px; }
+  #dateline, #refmsg { display: none; }
+  .tools { flex-basis: 100%; height: 34px; }
+  #q { flex: 1; width: auto; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 6px 6px; }
+  aside { position: relative; top: 0; min-width: 0; }
+  aside .group { display: flex; overflow-x: auto; white-space: nowrap; }
+  aside .topics, aside h3 ~ h3, aside .group:last-of-type { display: none; }
+  ol.list li { grid-template-columns: 4ch minmax(0, 1fr); padding: 7px 8px 7px 0; }
+  body::after { content: "j/k  o  s  /"; }
+}
