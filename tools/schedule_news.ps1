@@ -3,7 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File tools\schedule_news.ps1 status     看排程狀態與最近紀錄
 #   powershell -ExecutionPolicy Bypass -File tools\schedule_news.ps1 uninstall  移除排程
 param([Parameter(Mandatory)][ValidateSet('install', 'uninstall', 'status')][string]$Action,
-      [int]$Minutes = 30)
+      [int]$Minutes = 30,
+      [switch]$NoStart)  # install 時不立刻跑一次（剛手動更新過時用）
 
 $name = 'stockdash-news-update'
 $root = Split-Path -Parent $PSScriptRoot
@@ -25,8 +26,12 @@ switch ($Action) {
         $pri = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
         Register-ScheduledTask -TaskName $name -Action $act -Trigger $trg -Settings $set `
             -Principal $pri -Description "每 $Minutes 分鐘更新 Overlook 新聞（$root）" -Force | Out-Null
-        Start-ScheduledTask -TaskName $name
-        Write-Output "已建立排程 $name：每 $Minutes 分鐘執行一次，並已立刻執行一次。紀錄：$log"
+        if ($NoStart) {
+            Write-Output "已建立排程 $name：每 $Minutes 分鐘執行一次。紀錄：$log"
+        } else {
+            Start-ScheduledTask -TaskName $name
+            Write-Output "已建立排程 $name：每 $Minutes 分鐘執行一次，並已立刻執行一次。紀錄：$log"
+        }
     }
     'uninstall' {
         if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
