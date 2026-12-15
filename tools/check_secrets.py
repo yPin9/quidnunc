@@ -18,7 +18,7 @@ def main() -> int:
     ).stdout.split()
     hits = []
     for f in files:
-        if f.startswith((".beads/", ".norn/")) or f == "uv.lock" or f.endswith("check_secrets.py"):
+        if f == "uv.lock" or f.endswith("check_secrets.py"):
             continue
         try:
             text = open(f, encoding="utf-8").read()

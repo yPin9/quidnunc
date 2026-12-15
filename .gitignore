@@ -9,11 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Beads / Dolt files (added by bd init)
-.dolt/
+# 資料（SQLite、紀錄檔）與密鑰
 *.db
-.beads-credential-key
-.beads/proxieddb/
-*.gate.lock*
 data/
 .env
