@@ -137,16 +137,12 @@ nav a.on { background: #000; color: var(--amber); box-shadow: inset 0 -2px 0 var
 .panel > h2 .k { display: inline-block; width: .55em; height: 1em; background: var(--amber); vertical-align: -2px; margin-left: 2px;
   animation: blink 1s steps(1) infinite; }
 
-/* 截圖：CRT 由上往下掃描顯示 */
-.scan { position: relative; }
-.anim .scan img { clip-path: inset(0 0 100% 0); transition: clip-path 1.3s cubic-bezier(.65,.05,.35,1); }
-.anim .scan.in img { clip-path: inset(0 0 0 0); }
-.scan::after { content: ""; position: absolute; left: -1px; right: -1px; top: 0; height: 2px; background: var(--amber);
-  box-shadow: 0 0 22px 6px rgba(255,160,40,.55); opacity: 0; pointer-events: none; }
-.anim .scan.in::after { animation: scanline 1.3s cubic-bezier(.65,.05,.35,1) forwards; }
-@keyframes scanline { 0% { top: 0; opacity: 1; } 92% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
-.anim .scan.in img { animation: flicker .5s 1.25s steps(2) 1; }
-@keyframes flicker { 50% { filter: brightness(1.6); } }
+/* 截圖：左右交錯、帶傾斜與模糊甩入，到定位時變清楚 */
+.swing { perspective: 1400px; }
+.anim .swing img { opacity: 0; transform: translateX(var(--x, -80px)) rotateY(var(--r, 14deg)) scale(.93); filter: blur(6px);
+  transform-origin: var(--o, 0%) 50%; transition: opacity .8s ease, transform 1.2s cubic-bezier(.2,.75,.2,1), filter 1s ease; }
+.gallery figure:nth-child(even) .swing { --x: 80px; --r: -14deg; --o: 100%; }
+.anim .swing.in img { opacity: 1; transform: none; filter: none; }
 
 .stats b { font-variant-numeric: tabular-nums; }
 
@@ -350,9 +346,9 @@ nav a.on { background: #000; color: var(--amber); box-shadow: inset 0 -2px 0 var
   stagger("ol.steps li", 160); document.querySelectorAll("ol.steps li").forEach((el) => watch(el));
   document.querySelectorAll(".gallery figcaption, .note, #install pre").forEach((el) => { el.classList.add("rv"); watch(el); });
 
-  // 截圖：包一層，像 CRT 一樣由上往下掃描顯示
+  // 截圖：包一層，左右交錯甩入
   document.querySelectorAll(".gallery img").forEach((img) => {
-    const w = document.createElement("div"); w.className = "scan";
+    const w = document.createElement("div"); w.className = "swing";
     img.before(w); w.append(img); watch(w);
   });
 })();
