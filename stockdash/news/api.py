@@ -29,6 +29,11 @@ def _ago(hours: int) -> str:
     return (datetime.now(UTC) - timedelta(hours=hours)).isoformat(timespec="seconds")
 
 
+def _like(s: str) -> str:
+    """跳脫 LIKE 的萬用字元，讓使用者輸入的 % 與 _ 照字面比對（搭配 escape '\\'）。"""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _saved_flags(con, event_ids: list[int]) -> dict[int, set[str]]:
     if not event_ids:
         return {}
@@ -54,15 +59,15 @@ def news(
 ):
     where, params = ["1=1"], []
     if category:
-        where.append("('|' || coalesce(e.categories, e.category) || '|') like ?")
-        params.append(f"%|{category}|%")
+        where.append("('|' || coalesce(e.categories, e.category) || '|') like ? escape '\\'")
+        params.append(f"%|{_like(category)}|%")
     if topic:
-        where.append("('|' || coalesce(e.topics, '') || '|') like ?")
-        params.append(f"%|{topic}|%")
+        where.append("('|' || coalesce(e.topics, '') || '|') like ? escape '\\'")
+        params.append(f"%|{_like(topic)}|%")
     if q:
-        where.append("(e.title like ? or exists (select 1 from articles a "
-                     "where a.event_id = e.id and a.title like ?))")
-        params += [f"%{q}%", f"%{q}%"]
+        where.append("(e.title like ? escape '\\' or exists (select 1 from articles a "
+                     "where a.event_id = e.id and a.title like ? escape '\\'))")
+        params += [f"%{_like(q)}%"] * 2
     if tab == "best":
         where.append("e.last_seen >= ?")
         params.append(_ago(BEST_HOURS))
@@ -129,6 +134,8 @@ def event(event_id: int):
             "exists(select 1 from saved s where s.url=a.url and s.kind='star') starred, "
             "exists(select 1 from saved s where s.url=a.url and s.kind='later') later "
             "from articles a where a.event_id=? order by a.published_at", (event_id,))]
+    for a in arts:  # SQLite 的 exists 回傳 0/1，與列表 API 一致改成 true/false
+        a["starred"], a["later"] = bool(a["starred"]), bool(a["later"])
     return {**dict(ev), "articles": arts}
 
 

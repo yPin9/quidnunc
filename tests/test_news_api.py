@@ -205,3 +205,16 @@ def test_refresh_skipped_when_schedule_takes_lock_first(client, monkeypatch, tmp
     assert client.post("/api/refresh").status_code == 200
     st = _wait_refresh(client)
     assert st["state"] == "skipped" and st["code"] == update.SKIPPED
+
+
+def test_search_wildcards_are_literal(client):
+    assert titles(client.get("/api/news", params={"q": "%"})) == []
+    assert titles(client.get("/api/news", params={"q": "_"})) == []
+    assert titles(client.get("/api/news", params={"q": "軍_"})) == []
+
+
+def test_event_detail_flags_are_bool(client):
+    eid = client.get("/api/news?tab=new").json()["items"][0]["id"]
+    client.post("/api/saved", json={"url": "http://a0", "kind": "star"})
+    a = client.get(f"/api/news/{eid}").json()["articles"][0]
+    assert a["starred"] is True and a["later"] is False
