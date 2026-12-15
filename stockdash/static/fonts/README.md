@@ -5,4 +5,4 @@
 - JetBrains Mono（JetBrains）：介面與列表
 - Noto Sans TC（Google）：中文
 
-授權皆為 [SIL Open Font License 1.1](https://openfontlicense.org)。
+授權皆為 [SIL Open Font License 1.1](https://openfontlicense.org)，全文見各資料夾的 `OFL.txt`。

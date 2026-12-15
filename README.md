@@ -98,3 +98,7 @@ uv run python tools/eval_classify.py  # 分類準確率（保留評估集）
 uv run python tools/eval_cluster.py   # 合併門檻的精確率／召回率
 python tools/measure_news.py          # 用瀏覽器量測首頁並操作一遍（需要 playwright）
 ```
+
+## 授權
+
+程式碼以 [MIT](LICENSE) 授權。內附字型 JetBrains Mono、Noto Sans TC 為 SIL Open Font License 1.1（見 `stockdash/static/fonts/*/OFL.txt`）。新聞內容的著作權屬於各媒體；本程式只抓取公開的 RSS，並連回原文。
