@@ -1,4 +1,4 @@
-"""FastAPI 後端：全向新聞（/），資料在 data/stockdash.db。
+"""FastAPI 後端：目之所及（/），資料在 data/stockdash.db。
 
 啟動：uv run uvicorn stockdash.app:app --reload
 """
@@ -13,7 +13,7 @@ from stockdash.news.api import router as news_router
 
 STATIC = Path(__file__).parent / "static"
 
-app = FastAPI(title="全向新聞")
+app = FastAPI(title="目之所及 All I Survey")
 app.include_router(news_router)
 
 

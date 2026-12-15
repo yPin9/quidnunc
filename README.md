@@ -1,4 +1,6 @@
-# 全向新聞
+# 目之所及 All I Survey
+
+> I am monarch of all I survey. — William Cowper
 
 個人用、無廣告、不用 AI 的新聞平台：從 139 個 RSS／Google News 來源與 Hacker News 抓新聞，依關鍵字分成 19 大類（財經、科技、AI、國防、國際、兩岸、能源與氣候、科學與太空、健康與醫療、社會與法治、教育、職場與勞動、房地產、交通與汽車、生活與消費、加密貨幣、運動、娛樂與文化、遊戲與動漫），把多家媒體報導的同一件事合併，用「報導家數 × 時間衰減」排序（借鑑 Hacker News）。
 

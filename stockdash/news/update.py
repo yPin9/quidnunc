@@ -124,7 +124,7 @@ def _run(db_path: Path, hn_n: int, say=print) -> int:
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="更新全向新聞")
+    ap = argparse.ArgumentParser(description="更新目之所及的新聞")
     ap.add_argument("--db", help="資料庫路徑（預設 data/stockdash.db 或 STOCKDASH_DB）")
     ap.add_argument("--hn", type=int, default=60, help="Hacker News 抓前幾則（預設 60）")
     ap.add_argument("--log", help="輸出附加到這個檔案（UTF-8），排程使用")
