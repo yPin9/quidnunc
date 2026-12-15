@@ -102,7 +102,10 @@ function crumb() {
 
 function row(e, i) {
   const topic = (e.topics || "").split("|").find((t) => t.startsWith(e.category + "›"));
-  const hn = e.hn_points ? `<span class="hn">▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言</span>` : "";
+  const hnText = `▲ ${e.hn_points} 分 · ${e.hn_comments} 則留言`;
+  const hn = !e.hn_points ? "" : e.hn_id
+    ? `<a class="hn" href="https://news.ycombinator.com/item?id=${Number(e.hn_id)}" target="_blank" rel="noopener noreferrer" title="開啟 Hacker News 討論">${hnText} ↗</a>`
+    : `<span class="hn">${hnText}</span>`;
   const outlets = (e.outlets || "").split("|").filter(Boolean);
   const read = e.read ? " read" : "";
   const follows = (e.followed || "").split("|").filter(Boolean)
@@ -448,8 +451,9 @@ async function showArticle(box, url) {
   try {
     const a = await api(`/api/article?${new URLSearchParams({ url })}`, { cache: "no-store" });
     const orig = esc(safeUrl(a.final_url || a.url));
+    const hnLink = a.hn_id ? `<a class="hnlink" href="https://news.ycombinator.com/item?id=${Number(a.hn_id)}" target="_blank" rel="noopener noreferrer">HN 討論（${a.hn_comments || 0} 則留言）↗</a>` : "";
     const meta = `<div class="rmeta"><b>${esc(a.source)}</b><span>${ago(a.published_at)}</span>
-      <a href="${orig}" target="_blank" rel="noopener noreferrer">開啟原文 ↗</a></div>`;
+      ${hnLink}<a href="${orig}" target="_blank" rel="noopener noreferrer">開啟原文 ↗</a></div>`;
     if (a.ok) {
       body.innerHTML = meta + `<div class="body">${a.paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</div>`;
     } else {

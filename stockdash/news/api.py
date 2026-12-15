@@ -108,7 +108,9 @@ def news(
             new_count = con.execute(f"select count(*) from events e where {sql_where} and e.id > ?",
                                     params + [since_id]).fetchone()[0]
         rows = [dict(r) for r in con.execute(
-            f"select e.*, exists(select 1 from event_reads r where r.event_id = e.id) as read "
+            f"select e.*, exists(select 1 from event_reads r where r.event_id = e.id) as read, "
+            f"(select a.hn_id from articles a where a.event_id = e.id and a.hn_id is not null "
+            f"order by a.hn_points desc limit 1) as hn_id "  # HN 討論頁用
             f"from events e where {sql_where} order by {order}, e.id "
             f"limit ? offset ?", params + order_params + [per_page, (page - 1) * per_page])]
         flags = _saved_flags(con, [r["id"] for r in rows])
@@ -367,8 +369,8 @@ def article(url: str, response: Response):
         rec = reader.get(con, url)
         if rec is None:
             raise HTTPException(404, "只能閱讀資料庫裡的文章")
-        meta = con.execute("select title, source, published_at, description from articles "
-                           "where url=?", (url,)).fetchone()
+        meta = con.execute("select title, source, published_at, description, hn_id, "
+                           "hn_points, hn_comments from articles where url=?", (url,)).fetchone()
     paras = [p.strip() for p in (rec["text"] or "").splitlines() if p.strip()]
     return {**dict(meta), "url": url, "final_url": rec["final_url"], "ok": rec["ok"],
             "paragraphs": paras, "error": rec["error"]}
