@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <style>.k{animation:b 1.1s steps(1) infinite}@keyframes b{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.k{animation:none}}</style>
+  <rect width="512" height="512" rx="112" fill="#ffa028"/>
+  <g transform="translate(-4 12)"><circle cx="240" cy="236" r="116" fill="none" stroke="#000" stroke-width="62"/><rect class="k" x="300" y="334" width="128" height="64" fill="#000"/></g>
+</svg>
