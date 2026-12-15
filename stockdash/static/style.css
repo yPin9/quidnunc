@@ -236,3 +236,12 @@ tr.st-off td.name a { color: var(--faint); text-decoration: line-through; }
 ol.list li.day { display: block; padding: 14px 16px 4px; color: var(--amber); font-weight: 700; border-bottom: 1px solid var(--line); }
 ol.list li.day::before { content: "── "; color: var(--faint); }
 ol.list li.arch .rank { color: var(--muted); font-weight: 400; }
+
+/* ── 每日摘要 ── */
+.dghead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dghead b { color: var(--amber); font-size: 15px; }
+.dghead .btn { border: 1px solid #3a3a3a; height: 28px; }
+.dghead .btn:disabled { color: var(--faint); cursor: default; }
+.dghead .note { color: var(--muted); font-size: 12px; }
+.dghead select { height: 28px; background: #000; color: var(--amber); border: 1px solid #3a3a3a; font: inherit; margin-left: auto; }
+ol.list li.day .chip { font-size: inherit; }

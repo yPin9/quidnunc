@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from stockdash import db
-from stockdash.news import archive, cluster, fetch, health, hn, notify, rules, store
+from stockdash.news import archive, cluster, digest, fetch, health, hn, notify, rules, store
 from stockdash.news.classify import classify
 
 WINDOW_DAYS = 7
@@ -128,6 +128,9 @@ def _run(db_path: Path, hn_n: int, say=print, notify_follow: bool = False) -> in
     stats = rules.apply(con)
     if stats["muted"] or stats["followed"]:
         say(f"規則：追蹤 {stats['followed']} 個事件、屏蔽 {stats['muted']} 個")
+    saved = digest.save_finished_days(con, WINDOW_DAYS)
+    if saved:
+        say(f"存下每日摘要：{'、'.join(saved)}")
     fresh = rules.new_followed(con, store.get_meta, store.set_meta)
     if fresh:
         say(f"新的追蹤事件 {len(fresh)} 則")

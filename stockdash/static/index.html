@@ -30,6 +30,7 @@
     <div class="group">
       <a data-follow="1">追蹤<span class="n" id="followN"></span></a>
       <a data-view="star">收藏</a><a data-view="later">稍後閱讀</a>
+      <a data-view="digest">每日摘要</a>
       <a data-view="archive">歷史資料</a>
       <a data-view="rules">追蹤與屏蔽規則</a>
       <a data-view="sources">來源狀態<span class="n" id="srcN"></span></a>
@@ -82,7 +83,7 @@ function renderCats() {
 }
 
 function crumb() {
-  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則", sources: "來源狀態",
+  if (S.view) return { star: "收藏", later: "稍後閱讀", rules: "追蹤與屏蔽規則", sources: "來源狀態", digest: "每日摘要",
     archive: S.q ? `歷史資料 › 搜尋「${S.q}」` : "歷史資料" }[S.view];
   const tab = { hot: "熱門", new: "最新", best: "精選（72 小時內報導家數最多）" }[S.tab];
   const parts = S.follow ? ["追蹤", tab] : [tab];
@@ -141,6 +142,7 @@ async function loadList(append) {
       return;
     }
     if (S.view === "archive") { await loadArchive(append, my); return; }
+    if (S.view === "digest") { await loadDigest(my); return; }
     if (S.view) {
       const j = await api(`/api/saved?kind=${S.view}`);
       if (my !== reqSeq) return;
@@ -231,6 +233,42 @@ async function readAll() {
   } catch (e) { $("msg").innerHTML = `<div class="err">操作失敗：${esc(e.message)}</div>`; }
 }
 $("unreadBtn").addEventListener("click", toggleUnread);
+
+// ── 每日摘要 ──
+let digestDay = "";  // 空字串＝今天
+function shiftDay(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); }
+function digestRow(e, i) {
+  const outlets = e.outlets.length ? `<span class="outlets">${e.outlets.map(esc).join("、")}</span>` : "";
+  return `<li class="dg" data-url="${esc(e.url)}" data-title="${esc(e.title)}">
+    <span class="rank">${i}.</span>
+    <div><a class="title" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+      <div class="meta"><span class="chip" data-cat="${esc(e.category)}">${esc(e.category)}</span>
+        <span class="src"><b>${e.n_sources}</b> 家媒體</span>${e.hn_points ? `<span class="hn">HN ${e.hn_points}</span>` : ""}
+        ${outlets}</div></div></li>`;
+}
+async function loadDigest(my) {
+  const d = await api(`/api/digest${digestDay ? `?day=${digestDay}` : ""}`);
+  if (my !== reqSeq) return;
+  const today = new Date().toLocaleDateString("sv-SE");
+  const isToday = d.day === today;
+  $("updated").textContent = d.stored ? "已存檔" : isToday ? "今天（持續更新）" : "即時計算";
+  $("pre").innerHTML = `<div class="dghead">
+      <button class="btn" id="dgPrev">‹ 前一天</button>
+      <b>${fmtDay(d.day + "T12:00:00")}</b>
+      <button class="btn" id="dgNext" ${isToday ? "disabled" : ""}>後一天 ›</button>
+      <span class="note">當天首次出現的事件 ${d.events} 個，${d.multi} 個有 2 家以上媒體報導；依報導媒體數排名</span>
+      ${d.saved_days.length ? `<select id="dgPick"><option value="">已存的摘要…</option>${d.saved_days.map((x) => `<option ${x === d.day ? "selected" : ""}>${x}</option>`).join("")}</select>` : ""}
+    </div>`;
+  let html = "";
+  if (d.top.length) html += `<li class="day">最多媒體報導</li>` + d.top.map((e, i) => digestRow(e, i + 1)).join("");
+  for (const c of d.categories) html += `<li class="day"><span class="chip" data-cat="${esc(c.category)}">${esc(c.category)}</span></li>` + c.items.map((e, i) => digestRow(e, i + 1)).join("");
+  $("list").innerHTML = html; $("more").innerHTML = "";
+  if (!d.events) $("msg").innerHTML = '<div class="empty">這天沒有資料（事件只保留 7 天；更早的日子要有存檔才看得到）</div>';
+  const nav = (day) => { digestDay = day >= today ? "" : day; go({ view: "digest" }); };
+  $("dgPrev").addEventListener("click", () => nav(shiftDay(d.day, -1)));
+  $("dgNext").addEventListener("click", () => nav(shiftDay(d.day, 1)));
+  $("dgPick")?.addEventListener("change", (e) => e.target.value && nav(e.target.value));
+}
 
 // ── 歷史資料 ──
 const A = { from: "", to: "", source: "" };

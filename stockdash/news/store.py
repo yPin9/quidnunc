@@ -66,6 +66,12 @@ create table if not exists event_reads (
     event_id integer primary key,
     read_at  text not null
 );
+-- 每日摘要（見 digest.py）
+create table if not exists digests (
+    day      text primary key,   -- 本機時區日期 YYYY-MM-DD
+    data     text not null,      -- JSON
+    saved_at text not null
+);
 -- 停用的來源（更新時略過；見 health.py）
 create table if not exists disabled_feeds (
     feed text primary key,

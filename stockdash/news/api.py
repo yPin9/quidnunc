@@ -2,14 +2,14 @@
 
 import threading
 from contextlib import closing
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from stockdash import db
-from stockdash.news import CATEGORIES, archive, health, reader, rules, store, update
+from stockdash.news import CATEGORIES, archive, digest, health, reader, rules, store, update
 
 router = APIRouter(prefix="/api")
 BEST_HOURS = 72
@@ -193,6 +193,14 @@ def delete_rule(rule_id: int):
             raise HTTPException(404, "沒有這條規則")
         rules.apply(con)
         return _rules_state(con)
+
+
+@router.get("/digest")
+def get_digest(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$")):
+    """某天（本機時區，預設今天）的每日摘要，另附已存摘要的日期清單。"""
+    d = date.fromisoformat(day) if day else datetime.now().astimezone().date()
+    with closing(_con()) as con:
+        return {**digest.get(con, d), "saved_days": digest.days(con)}
 
 
 @router.get("/archive")
