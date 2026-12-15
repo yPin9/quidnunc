@@ -1,7 +1,7 @@
 [project]
 name = "stockdash"
 version = "0.1.0"
-description = "Argus：個人用、無廣告、不用 AI 的新聞平台"
+description = "Quidnunc：個人用、無廣告、不用 AI 的新聞平台"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

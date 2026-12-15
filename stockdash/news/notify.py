@@ -12,8 +12,8 @@ _PS = r"""
 $m = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 $x = $m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
 $t = $x.GetElementsByTagName('text')
-[void]$t.Item(0).AppendChild($x.CreateTextNode($env:ARGUS_TOAST_TITLE))
-[void]$t.Item(1).AppendChild($x.CreateTextNode($env:ARGUS_TOAST_BODY))
+[void]$t.Item(0).AppendChild($x.CreateTextNode($env:QUIDNUNC_TOAST_TITLE))
+[void]$t.Item(1).AppendChild($x.CreateTextNode($env:QUIDNUNC_TOAST_BODY))
 $n = [Windows.UI.Notifications.ToastNotification]::new($x)
 $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 $m::CreateToastNotifier($app).Show($n)
@@ -23,7 +23,7 @@ $m::CreateToastNotifier($app).Show($n)
 def toast(title: str, body: str) -> bool:
     if sys.platform != "win32":
         return False
-    env = dict(os.environ, ARGUS_TOAST_TITLE=title[:120], ARGUS_TOAST_BODY=body[:400])
+    env = dict(os.environ, QUIDNUNC_TOAST_TITLE=title[:120], QUIDNUNC_TOAST_BODY=body[:400])
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS],
                            env=env, capture_output=True, timeout=20)
@@ -36,7 +36,7 @@ def followed_message(events: list[dict]) -> tuple[str, str]:
     """把新的追蹤事件整理成通知標題與內文。"""
     kws = sorted({k for e in events for k in e["followed"].split("|") if k})
     more = "…" if len(kws) > 3 else ""
-    title = f"Argus：{len(events)} 則追蹤新聞（{'、'.join(kws[:3])}{more}）"
+    title = f"Quidnunc：{len(events)} 則追蹤新聞（{'、'.join(kws[:3])}{more}）"
     body = "\n".join(f"• {e['title']}" for e in events[:3])
     if len(events) > 3:
         body += f"\n… 另外 {len(events) - 3} 則"

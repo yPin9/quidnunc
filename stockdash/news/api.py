@@ -1,4 +1,4 @@
-"""Argus API：事件列表、事件內容、分類數量、收藏與稍後閱讀、手動更新。只讀寫 SQLite。"""
+"""Quidnunc API：事件列表、事件內容、分類數量、收藏與稍後閱讀、手動更新。只讀寫 SQLite。"""
 
 import threading
 from contextlib import closing
