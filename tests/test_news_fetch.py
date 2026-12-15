@@ -11,7 +11,7 @@ GN = Feed("Google News 國防", "x", "zh", "國防", aggregator=True)
 
 
 def test_parse_rss():
-    rows = fetch.parse_feed((FIX / "rss_bbc.xml").read_bytes(), BBC, AT)
+    rows = fetch.parse_feed((FIX / "rss_sample.xml").read_bytes(), BBC, AT)
     assert len(rows) >= 3
     r = rows[0]
     assert r["url"].startswith("http") and r["title"]
@@ -21,7 +21,7 @@ def test_parse_rss():
 
 
 def test_aggregator_uses_real_publisher_and_strips_suffix():
-    rows = fetch.parse_feed((FIX / "rss_gnews.xml").read_bytes(), GN, AT)
+    rows = fetch.parse_feed((FIX / "rss_gnews_sample.xml").read_bytes(), GN, AT)
     r = rows[0]
     assert r["source"] != "Google News 國防"
     assert not r["title"].endswith(f" - {r['source']}")
